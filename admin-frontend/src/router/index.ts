@@ -13,7 +13,7 @@ import JudgesPage from "@/pages/admin/JudgesPage.vue"
 import JudgeHome from "@/pages/judge/JudgeHome.vue"
 import JudgeTroupesPage from "@/pages/judge/JudgeTroupesPage.vue"
 import JudgeVotePage from "@/pages/judge/JudgeVotePage.vue"
-import ResultsPage from "@/pages/ResultsPage.vue"
+import ResultsPage from "@/pages/admin/ResultsPage.vue"
 
 const router = createRouter({
   history: createWebHistory(),
