@@ -20,7 +20,7 @@
           <RouterLink v-if="auth.isAdmin" class="block px-3 py-2 rounded hover:bg-gray-100" to="/admin/troupes">Comparsas</RouterLink>
           <RouterLink v-if="auth.isAdmin" class="block px-3 py-2 rounded hover:bg-gray-100" to="/admin/criteria">Criterios</RouterLink>
           <RouterLink v-if="auth.isAdmin" class="block px-3 py-2 rounded hover:bg-gray-100" to="/admin/judges">Jurados</RouterLink>
-
+          <RouterLink v-if="auth.isAdmin" class="block px-3 py-2 rounded hover:bg-gray-100" to="/admin/results">Resultados</RouterLink>
           <RouterLink v-if="auth.isJudge" class="block px-3 py-2 rounded hover:bg-gray-100" to="/judge">Mis categorías</RouterLink>
         </nav>
       </aside>
