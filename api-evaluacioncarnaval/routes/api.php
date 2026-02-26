@@ -1,0 +1,75 @@
+<?php
+
+
+use App\Http\Controllers\Api\Admin\AlbumController;
+use App\Http\Controllers\Api\Admin\CategoryClosureController;
+use App\Http\Controllers\Api\Admin\CategoryController;
+use App\Http\Controllers\Api\Admin\CriterionController;
+use App\Http\Controllers\Api\Admin\DashboardController;
+use App\Http\Controllers\Api\Admin\JudgeController;
+use App\Http\Controllers\Api\Admin\PhotoController;
+use App\Http\Controllers\Api\Admin\TroupeController;
+use App\Http\Controllers\Api\Admin\UserController;
+
+
+use App\Http\Controllers\Api\Judge\VotingController;
+use App\Http\Controllers\Api\Public\PublicAlbumController;
+use App\Http\Controllers\Api\Public\PublicPhotoController;
+use App\Http\Controllers\AuthController;
+use Illuminate\Support\Facades\Route;
+use Tymon\JWTAuth\Http\Middleware\Authenticate as JwtAuthenticate;
+
+/*
+|--------------------------------------------------------------------------
+| API Routes
+|--------------------------------------------------------------------------
+*/
+
+// rutas para el login
+// 👇👇👇 AÑADE ESTA RUTA 👇👇👇
+Route::get('/health', function () {
+    return response()->json(['status' => 'ok']);
+});
+
+// Rutas para el Panel de Administración
+//Route::prefix('admin')->name('admin.')->group(function () {
+    Route::post('/login', [AuthController::class, 'login']);
+
+    Route::middleware(['jwt.auth'])->group(function () {
+        Route::get('/me', [AuthController::class, 'me']);
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::post('/refresh', [AuthController::class, 'refresh']);
+
+        Route::apiResource('usuarios', UserController::class);
+
+         // Albums
+        Route::middleware('role:admin')->prefix('admin')->group(function () {
+            Route::get('/dashboard/progress', [DashboardController::class, 'progress']);
+
+            Route::apiResource('categories', CategoryController::class);
+            Route::apiResource('troupes', TroupeController::class);
+            Route::apiResource('criteria', CriterionController::class);
+
+            Route::get('/judges', [JudgeController::class, 'index']);
+            Route::post('/judges', [JudgeController::class, 'store']);
+            Route::post('/judges/{judge}/assign-categories', [JudgeController::class, 'assignCategories']);
+
+            Route::post('/categories/{category}/close', [CategoryClosureController::class, 'close']);
+            Route::get('/categories/{category}/ranking', [CategoryClosureController::class, 'ranking']);
+        });
+
+        // JUDGE
+        Route::middleware('role:judge')->prefix('judge')->group(function () {
+            Route::get('/my-categories', [VotingController::class, 'myCategories']);
+            Route::get('/categories/{category}/troupes', [VotingController::class, 'troupesByCategory']);
+            Route::get('/criteria', [VotingController::class, 'criteria']);
+            Route::post('/votes/submit', [VotingController::class, 'submit']);
+            Route::get('/categories/{category}/history', [VotingController::class, 'myHistory']);
+        });
+
+
+    });
+
+//});
+
+

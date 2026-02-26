@@ -1,0 +1,54 @@
+import { defineStore } from "pinia"
+import http from "@/api/http"
+
+export type Category = {
+  id: number
+  name: string
+  description?: string | null
+  is_closed: boolean
+  allow_vote_edit: boolean
+}
+
+export const useCategoriesStore = defineStore("categories", {
+  state: () => ({
+    items: [] as Category[],
+    loading: false,
+    error: "",
+  }),
+  actions: {
+    async fetchAll() {
+      this.loading = true
+      this.error = ""
+      try {
+        const { data } = await http.get("/admin/categories")
+        this.items = data
+      } catch (e: any) {
+        this.error = e?.response?.data?.message || "Error cargando categorías"
+      } finally {
+        this.loading = false
+      }
+    },
+    async create(payload: { name: string; description?: string; allow_vote_edit?: boolean }) {
+      const { data } = await http.post("/admin/categories", payload)
+      this.items.unshift(data)
+    },
+    async update(id: number, payload: Partial<{ name: string; description: string; allow_vote_edit: boolean }>) {
+      const { data } = await http.put(`/admin/categories/${id}`, payload)
+      this.items = this.items.map((c) => (c.id === id ? data : c))
+    },
+    async remove(id: number) {
+      await http.delete(`/admin/categories/${id}`)
+      this.items = this.items.filter((c) => c.id !== id)
+    },
+    async closeCategory(id: number) {
+      const { data } = await http.post(`/admin/categories/${id}/close`)
+      // refresca categoría
+      await this.fetchAll()
+      return data // incluye ranking
+    },
+    async getRanking(id: number) {
+      const { data } = await http.get(`/admin/categories/${id}/ranking`)
+      return data
+    },
+  },
+})

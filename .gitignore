@@ -1,0 +1,24 @@
+# OS
+.DS_Store
+
+# Node
+**/node_modules/
+**/.expo/
+**/dist/
+**/web-build/
+**/.expo-shared/
+**/*.log
+
+# Env
+**/.env
+**/.env.*
+**/app.config.local.js
+
+# Laravel
+**/vendor/
+**/storage/*.key
+**/storage/logs/
+**/storage/framework/cache/
+**/storage/framework/sessions/
+**/storage/framework/views/
+**/bootstrap/cache/
