@@ -1,6 +1,7 @@
 <?php
 
 
+use App\Http\Controllers\Api\Admin\AdminResultsController;
 use App\Http\Controllers\Api\Admin\AlbumController;
 use App\Http\Controllers\Api\Admin\CategoryClosureController;
 use App\Http\Controllers\Api\Admin\CategoryController;
@@ -45,6 +46,7 @@ Route::get('/health', function () {
          // Albums
         Route::middleware('role:admin')->prefix('admin')->group(function () {
             Route::get('/dashboard/progress', [DashboardController::class, 'progress']);
+            Route::get('categories/{category}/results', [AdminResultsController::class, 'show']);
 
             Route::apiResource('categories', CategoryController::class);
             Route::apiResource('troupes', TroupeController::class);
