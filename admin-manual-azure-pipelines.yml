@@ -1,0 +1,49 @@
+trigger:
+  - main
+
+variables:
+  azureSubscription: 'carnaval-appService-connection'
+  swaName: 'swa-carnaval-admin-2026'
+  resourceGroup: 'RG-Carnaval-2026'
+
+pool:
+  name: 'default'
+
+jobs:
+  - job: BuildAndDeploy
+    displayName: 'Build and Deploy Admin Frontend'
+    workspace:
+      clean: all
+
+    steps:
+      - checkout: self
+        submodules: true
+
+      - task: NodeTool@0
+        displayName: 'Instalar Node.js 20'
+        inputs:
+          versionSpec: '20.x'
+
+      - script: |
+          npm ci
+          npm run build
+        displayName: 'Instalar dependencias y compilar'
+        workingDirectory: '$(System.DefaultWorkingDirectory)'
+
+      - task: AzureCLI@2
+        displayName: 'Obtener token SWA'
+        inputs:
+          azureSubscription: $(azureSubscription)
+          scriptType: 'bash'
+          scriptLocation: 'inlineScript'
+          inlineScript: |
+            TOKEN=$(az staticwebapp secrets list -n $(swaName) -g $(resourceGroup) --query "properties.apiKey" -o tsv)
+            echo "##vso[task.setvariable variable=SWA_TOKEN;issecret=true]$TOKEN"
+
+      - task: AzureStaticWebApp@0
+        displayName: 'Desplegar Admin a Static Web App'
+        inputs:
+          azure_static_web_apps_api_token: $(SWA_TOKEN)
+          app_location: '/'
+          output_location: 'dist'
+          skip_app_build: true
