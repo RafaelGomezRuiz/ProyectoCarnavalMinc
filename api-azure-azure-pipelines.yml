@@ -7,7 +7,7 @@ variables:
   containerRegistry: 'acrcarnaval2026.azurecr.io'
   imageRepository: 'api-evaluacioncarnaval'
   webAppName: 'api-carnaval-2026'
-  dockerfilePath: '$(Build.SourcesDirectory)/Dockerfile'
+  dockerfilePath: '$(Build.SourcesDirectory)/api-evaluacioncarnaval/Dockerfile'
   tag: '$(Build.BuildId)'
 
 pool:

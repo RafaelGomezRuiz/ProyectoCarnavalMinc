@@ -28,7 +28,7 @@ jobs:
           npm ci
           npm run build
         displayName: 'Instalar dependencias y compilar'
-        workingDirectory: '$(System.DefaultWorkingDirectory)'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/admin-frontend'
 
       - task: AzureCLI@2
         displayName: 'Obtener token SWA'
@@ -44,6 +44,6 @@ jobs:
         displayName: 'Desplegar Admin a Static Web App'
         inputs:
           azure_static_web_apps_api_token: $(SWA_TOKEN)
-          app_location: '/'
+          app_location: 'admin-frontend'
           output_location: 'dist'
           skip_app_build: true
