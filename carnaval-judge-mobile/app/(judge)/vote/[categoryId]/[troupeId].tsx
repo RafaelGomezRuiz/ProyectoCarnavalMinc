@@ -1,4 +1,6 @@
 import { http } from "@/src/api/http"
+import { PresidentBanner } from "@/components/president-banner"
+import { palette, shadowCard } from "@/src/ui/theme"
 import Slider from "@react-native-community/slider"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
@@ -16,7 +18,7 @@ export default function VotePage() {
 
   async function load() {
     try {
-      const { data } = await http.get("/judge/criteria")
+      const { data } = await http.get("/judge/criteria", { params: { category_id: catId } })
       setCriteria(data)
       setScores((prev) => {
         const next = { ...prev }
@@ -67,17 +69,41 @@ export default function VotePage() {
   }
 
   return (
-    <View style={{ flex: 1, padding: 16, gap: 10 }}>
-      <Text style={{ fontSize: 16, fontWeight: "700" }}>Total parcial: {total}</Text>
+    <View style={{ flex: 1, backgroundColor: palette.bg, padding: 16, gap: 10 }}>
+      <View
+        style={{
+          backgroundColor: palette.primary,
+          borderRadius: 18,
+          padding: 14,
+          ...shadowCard,
+        }}
+      >
+        <Text style={{ color: "#BFDBFE", fontSize: 11, fontWeight: "800", letterSpacing: 0.8 }}>EVALUACIÓN</Text>
+        <Text style={{ color: "white", fontSize: 18, fontWeight: "800", marginTop: 2 }}>Registro de puntajes</Text>
+        <Text style={{ color: "#DBEAFE", marginTop: 6 }}>Total parcial: {total}</Text>
+      </View>
+
+      <PresidentBanner />
 
       <FlatList
+        contentContainerStyle={{ paddingBottom: 8 }}
         data={criteria}
         keyExtractor={(x) => String(x.id)}
         renderItem={({ item }) => (
-          <View style={{ borderWidth: 1, borderColor: "#eee", borderRadius: 16, padding: 14, marginBottom: 10 }}>
+          <View
+            style={{
+              borderWidth: 1,
+              borderColor: palette.border,
+              backgroundColor: palette.surface,
+              borderRadius: 18,
+              padding: 14,
+              marginBottom: 10,
+              ...shadowCard,
+            }}
+          >
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ fontWeight: "700" }}>{item.name}</Text>
-              <Text style={{ color: "#666" }}>{scores[item.id] || 1}/10</Text>
+              <Text style={{ fontWeight: "800", color: palette.text, flex: 1, paddingRight: 10 }}>{item.name}</Text>
+              <Text style={{ color: palette.textMuted, fontWeight: "700" }}>{scores[item.id] || 1}/10</Text>
             </View>
 
             <Slider
@@ -87,6 +113,8 @@ export default function VotePage() {
               step={1}
               value={scores[item.id] || 1}
               onValueChange={(v) => setScores((s) => ({ ...s, [item.id]: v }))}
+              minimumTrackTintColor={palette.primary}
+              maximumTrackTintColor="#CBD5E1"
             />
 
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
@@ -102,11 +130,11 @@ export default function VotePage() {
                       paddingHorizontal: 10,
                       borderRadius: 10,
                       borderWidth: 1,
-                      borderColor: active ? "#111" : "#ddd",
-                      backgroundColor: active ? "#111" : "transparent",
+                      borderColor: active ? palette.primary : palette.border,
+                      backgroundColor: active ? palette.primary : palette.surfaceSoft,
                     }}
                   >
-                    <Text style={{ color: active ? "white" : "#111", fontWeight: "600" }}>{n}</Text>
+                    <Text style={{ color: active ? "white" : palette.text, fontWeight: "700" }}>{n}</Text>
                   </Pressable>
                 )
               })}
@@ -118,7 +146,14 @@ export default function VotePage() {
       <Pressable
         disabled={busy}
         onPress={submit}
-        style={{ backgroundColor: "#111", padding: 14, borderRadius: 14, alignItems: "center" }}
+        style={{
+          backgroundColor: palette.primary,
+          padding: 14,
+          borderRadius: 16,
+          alignItems: "center",
+          opacity: busy ? 0.7 : 1,
+          ...shadowCard,
+        }}
       >
         <Text style={{ color: "white", fontWeight: "700" }}>{busy ? "Enviando..." : "Enviar evaluación"}</Text>
       </Pressable>
