@@ -13,7 +13,7 @@ class UserController extends Controller
     /** Sólo admins pueden gestionar usuarios */
     protected function ensureAdmin(Request $request): void
     {
-        if ($request->user()->rol !== User::ROL_ADMIN) {
+        if ($request->user()?->role !== User::ROL_ADMIN) {
             abort(403, 'Solo los administradores pueden realizar esta acción.');
         }
     }
@@ -32,7 +32,7 @@ class UserController extends Controller
             $q->where(function ($qb) use ($search) {
                 $qb->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('rol', 'like', "%{$search}%");
+                    ->orWhere('role', 'like', "%{$search}%");
             });
         }
 
@@ -52,13 +52,15 @@ class UserController extends Controller
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'max:100', 'confirmed'], // password_confirmation
-            'rol'      => ['required', Rule::in([User::ROL_ADMIN, User::ROL_SUPERVISOR])],
+            'role'     => ['nullable', 'required_without:rol', Rule::in([User::ROL_ADMIN, User::ROL_JUDGE, User::ROL_SUPERVISOR])],
+            'rol'      => ['nullable', 'required_without:role', Rule::in([User::ROL_ADMIN, User::ROL_JUDGE, User::ROL_SUPERVISOR])],
         ]);
+        $role = $data['role'] ?? $data['rol'];
 
         $user = new User();
         $user->name  = $data['name'];
         $user->email = $data['email'];
-        $user->rol   = $data['rol'];
+        $user->role  = $role;
         $user->password = Hash::make($data['password']);
         $user->save();
 
@@ -80,14 +82,16 @@ class UserController extends Controller
         $data = $request->validate([
             'name'     => ['sometimes', 'required', 'string', 'max:255'],
             'email'    => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($usuario->id)],
-            'rol'      => ['sometimes', 'required', Rule::in([User::ROL_ADMIN, User::ROL_SUPERVISOR])],
+            'role'     => ['sometimes', 'nullable', Rule::in([User::ROL_ADMIN, User::ROL_JUDGE, User::ROL_SUPERVISOR])],
+            'rol'      => ['sometimes', 'nullable', Rule::in([User::ROL_ADMIN, User::ROL_JUDGE, User::ROL_SUPERVISOR])],
             // Si quieres permitir cambiar la contraseña aquí, déjalo opcional:
             'password' => ['nullable', 'string', 'min:8', 'max:100', 'confirmed'],
         ]);
 
         if (array_key_exists('name', $data))  $usuario->name  = $data['name'];
         if (array_key_exists('email', $data)) $usuario->email = $data['email'];
-        if (array_key_exists('rol', $data))   $usuario->rol   = $data['rol'];
+        if (array_key_exists('role', $data))  $usuario->role  = $data['role'];
+        if (array_key_exists('rol', $data))   $usuario->role  = $data['rol'];
 
         if (!empty($data['password'])) {
             $usuario->password = Hash::make($data['password']);

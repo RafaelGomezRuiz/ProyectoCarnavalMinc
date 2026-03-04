@@ -44,7 +44,24 @@ class VotingController extends Controller
 
     public function criteria()
     {
-        return Criterion::orderBy('name')->get(['id','name']);
+        $categoryId = (int) request()->query('category_id', 0);
+
+        if ($categoryId > 0) {
+            $categoryCriteria = Criterion::query()
+                ->where('category_id', $categoryId)
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
+            if ($categoryCriteria->isNotEmpty()) {
+                return $categoryCriteria;
+            }
+        }
+
+        // Compatibilidad temporal: si aún hay criterios globales (sin category_id), usarlos.
+        return Criterion::query()
+            ->whereNull('category_id')
+            ->orderBy('name')
+            ->get(['id','name']);
     }
 
     public function submit(SubmitTroupeVotesRequest $request)
@@ -69,8 +86,25 @@ class VotingController extends Controller
             return response()->json(['message' => 'No estás asignado a la categoría de esta comparsa.'], 403);
         }
 
-        // 3) Validar que mandó TODOS los criterios existentes (los 7)
-        $criteriaIds = Criterion::pluck('id')->all();
+        // 3) Validar criterios de la categoría (o fallback global legacy)
+        $criteriaIds = Criterion::query()
+            ->where('category_id', $category->id)
+            ->pluck('id')
+            ->all();
+
+        if (empty($criteriaIds)) {
+            $criteriaIds = Criterion::query()
+                ->whereNull('category_id')
+                ->pluck('id')
+                ->all();
+        }
+
+        if (empty($criteriaIds)) {
+            return response()->json([
+                'message' => 'La categoría no tiene criterios configurados.',
+            ], 422);
+        }
+
         $sentCriterionIds = array_map('intval', array_keys($data['scores']));
 
         sort($criteriaIds);

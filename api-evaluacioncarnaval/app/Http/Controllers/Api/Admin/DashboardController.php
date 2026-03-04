@@ -13,14 +13,13 @@ class DashboardController extends Controller
 {
     public function progress()
     {
-        $criteriaCount = Criterion::count();
-
         $categories = Category::query()->orderBy('name')->get();
 
-        $data = $categories->map(function ($cat) use ($criteriaCount) {
+        $data = $categories->map(function ($cat) {
             $troupeCount = Troupe::where('category_id', $cat->id)->count();
             $judgeIds = JudgeAssignment::where('category_id', $cat->id)->pluck('user_id');
             $judgeCount = $judgeIds->count();
+            $criteriaCount = Criterion::where('category_id', $cat->id)->count();
 
             $expectedVotes = $judgeCount * $troupeCount * $criteriaCount;
 

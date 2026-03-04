@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CriterionStoreRequest extends FormRequest
 {
@@ -11,7 +12,11 @@ class CriterionStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required','string','max:120','unique:criteria,name'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'name' => [
+                'required','string','max:120',
+                Rule::unique('criteria', 'name')->where(fn ($q) => $q->where('category_id', $this->input('category_id'))),
+            ],
         ];
     }
 }

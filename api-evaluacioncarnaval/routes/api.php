@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\Judge\VotingController;
 use App\Http\Controllers\Api\Public\PublicAlbumController;
 use App\Http\Controllers\Api\Public\PublicPhotoController;
 use App\Http\Controllers\AuthController;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Tymon\JWTAuth\Http\Middleware\Authenticate as JwtAuthenticate;
 
@@ -38,6 +39,14 @@ Route::get('/health', function () {
 
     Route::middleware(['jwt.auth'])->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
+        Route::get('/president', function () {
+            $president = User::query()
+                ->where('role', 'judge')
+                ->where('is_president', true)
+                ->first(['id', 'name', 'email', 'role', 'is_president']);
+
+            return response()->json(['president' => $president]);
+        });
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::post('/refresh', [AuthController::class, 'refresh']);
 
@@ -49,15 +58,23 @@ Route::get('/health', function () {
             Route::get('categories/{category}/results', [AdminResultsController::class, 'show']);
 
             Route::apiResource('categories', CategoryController::class);
+            Route::get('/categories/{category}/judges', [CategoryController::class, 'judges']);
+            Route::post('/categories/{category}/assign-judges', [CategoryController::class, 'assignJudges']);
             Route::apiResource('troupes', TroupeController::class);
             Route::apiResource('criteria', CriterionController::class);
 
             Route::get('/judges', [JudgeController::class, 'index']);
             Route::post('/judges', [JudgeController::class, 'store']);
+            Route::put('/judges/{judge}', [JudgeController::class, 'update']);
+            Route::patch('/judges/{judge}', [JudgeController::class, 'update']);
+            Route::post('/judges/{judge}/set-president', [JudgeController::class, 'setPresident']);
+            Route::post('/judges/clear-president', [JudgeController::class, 'clearPresident']);
             Route::post('/judges/{judge}/assign-categories', [JudgeController::class, 'assignCategories']);
 
             Route::post('/categories/{category}/close', [CategoryClosureController::class, 'close']);
             Route::get('/categories/{category}/ranking', [CategoryClosureController::class, 'ranking']);
+            Route::get('/categories/{category}/results', [CategoryClosureController::class, 'results']);
+            Route::get('/results', [CategoryClosureController::class, 'resultsAll']);
         });
 
         // JUDGE
@@ -73,5 +90,3 @@ Route::get('/health', function () {
     });
 
 //});
-
-

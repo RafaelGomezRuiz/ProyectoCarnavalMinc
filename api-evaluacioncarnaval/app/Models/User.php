@@ -5,21 +5,24 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Tymon\JWTAuth\Contracts\JWTSubject; // <-- AÑADIR ESTA LÍNEA
+use Tymon\JWTAuth\Contracts\JWTSubject;
 
-class User extends Authenticatable implements JWTSubject // <-- IMPLEMENTAR LA INTERFAZ
+class User extends Authenticatable implements JWTSubject
 {
     use HasFactory, Notifiable;
 
     public const ROL_ADMIN = 'admin';
+    public const ROL_JUDGE = 'judge';
     public const ROL_SUPERVISOR = 'supervisor';
 
     protected $fillable = [
         'name',
         'email',
         'password',
+        'role',
+        'is_president',
         'rol',
-        'localidad_id', // <-- AÑADE ESTA LÍNEA
+        'localidad_id',
     ];
 
     protected $hidden = [
@@ -32,6 +35,7 @@ class User extends Authenticatable implements JWTSubject // <-- IMPLEMENTAR LA I
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_president' => 'boolean',
         ];
     }
 
@@ -55,12 +59,31 @@ class User extends Authenticatable implements JWTSubject // <-- IMPLEMENTAR LA I
     public function getJWTCustomClaims()
     {
         return [
-            'rol' => $this->rol, // <-- Añadimos el rol a los datos del token
+            // Exponemos ambas claves para compatibilidad con código legado.
+            'role' => $this->role,
+            'rol' => $this->role,
+            'is_president' => (bool) $this->is_president,
         ];
     }
+
+    /**
+     * Compatibilidad con código legado que aún lee $user->rol.
+     */
+    public function getRolAttribute(): ?string
+    {
+        return $this->attributes['role'] ?? null;
+    }
+
+    /**
+     * Compatibilidad con código legado que aún asigna $user->rol.
+     */
+    public function setRolAttribute(?string $value): void
+    {
+        $this->attributes['role'] = $value;
+    }
+
     public function localidad()
     {
         return $this->belongsTo(Localidad::class);
     }
 }
-

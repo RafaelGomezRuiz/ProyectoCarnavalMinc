@@ -12,9 +12,18 @@ class CriterionUpdateRequest extends FormRequest
     public function rules(): array
     {
         $id = $this->route('criterion')?->id ?? $this->route('criterion');
+        $criterion = $this->route('criterion');
+        $currentCategoryId = is_object($criterion) ? $criterion->category_id : null;
+        $targetCategoryId = $this->input('category_id', $currentCategoryId);
 
         return [
-            'name' => ['required','string','max:120', Rule::unique('criteria','name')->ignore($id)],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'name' => [
+                'required','string','max:120',
+                Rule::unique('criteria', 'name')
+                    ->where(fn ($q) => $q->where('category_id', $targetCategoryId))
+                    ->ignore($id),
+            ],
         ];
     }
 }
