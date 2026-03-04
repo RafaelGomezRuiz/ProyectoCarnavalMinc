@@ -1,19 +1,30 @@
 <template>
   <div class="space-y-4">
-    <div class="flex items-center justify-between">
-      <h2 class="text-lg font-semibold">Jurados</h2>
-      <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="loadAll">Refrescar</button>
+    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-amber-800">Presidencia del jurado</p>
+        <button
+          v-if="presidentJudge"
+          class="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-800"
+          @click="clearPresident"
+        >
+          Quitar presidente
+        </button>
+      </div>
+      <p class="mt-1 text-sm text-amber-900">
+        <span v-if="presidentJudge">
+          Presidente actual: <b>{{ presidentJudge.name }}</b> ({{ presidentJudge.email }})
+        </span>
+        <span v-else>Aún no se ha seleccionado presidente.</span>
+      </p>
     </div>
 
-    <div class="bg-white border rounded-xl p-4 space-y-3">
-      <h3 class="font-semibold">Crear jurado</h3>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <input v-model="form.name" class="border rounded-lg px-3 py-2" placeholder="Nombre" />
-        <input v-model="form.email" class="border rounded-lg px-3 py-2" placeholder="Email" />
-        <input v-model="form.password" class="border rounded-lg px-3 py-2" placeholder="Password" type="password" />
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-lg font-semibold">Jurados</h2>
+      <div class="flex flex-wrap gap-2">
+        <button class="px-3 py-2 rounded border" @click="creating=true">Crear jurado</button>
+        <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="loadAll">Refrescar</button>
       </div>
-      <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="createJudge">Guardar</button>
-      <p v-if="err" class="text-sm text-red-600">{{ err }}</p>
     </div>
 
     <div v-if="st.loading" class="text-gray-600">Cargando...</div>
@@ -25,25 +36,94 @@
           <tr>
             <th class="p-3">Jurado</th>
             <th class="p-3">Email</th>
-            <th class="p-3">Asignación</th>
+            <th class="p-3">Rol</th>
+            <th class="p-3">Acciones</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="j in st.judges" :key="j.id" class="border-t">
-            <td class="p-3 font-medium">{{ j.name }}</td>
+            <td class="p-3 font-medium">
+              {{ j.name }}
+              <span v-if="j.is_president" class="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                Presidente
+              </span>
+            </td>
             <td class="p-3">{{ j.email }}</td>
             <td class="p-3">
-              <button class="px-3 py-2 rounded border" @click="openAssign(j.id, j.name)">
-                Asignar categorías
+              <button
+                class="px-3 py-2 rounded border"
+                :class="j.is_president ? 'border-amber-300 bg-amber-50 text-amber-800' : ''"
+                @click="selectPresident(j)"
+              >
+                {{ j.is_president ? "Presidente actual" : "Definir presidente" }}
               </button>
+            </td>
+            <td class="p-3">
+              <div class="flex flex-wrap gap-2">
+                <button class="px-3 py-2 rounded border" @click="openEdit(j)">Editar</button>
+                <button class="px-3 py-2 rounded border" @click="openAssign(j.id, j.name)">Asignar categorías</button>
+              </div>
             </td>
           </tr>
 
           <tr v-if="!st.loading && st.judges.length === 0">
-            <td class="p-3 text-gray-600" colspan="3">Sin jurados.</td>
+            <td class="p-3 text-gray-600" colspan="4">Sin jurados.</td>
           </tr>
         </tbody>
       </table>
+    </div>
+    <p v-if="presidentActionErr" class="text-sm text-red-600">{{ presidentActionErr }}</p>
+
+    <!-- Modal crear -->
+    <div v-if="creating" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl border w-full max-w-2xl p-5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-semibold">Crear jurado</h3>
+          <button class="px-3 py-2 rounded border" @click="creating=false">Cerrar</button>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input v-model="form.name" class="border rounded-lg px-3 py-2" placeholder="Nombre" />
+          <input v-model="form.email" class="border rounded-lg px-3 py-2" placeholder="Email" />
+          <input v-model="form.password" class="border rounded-lg px-3 py-2" placeholder="Password" type="password" />
+        </div>
+
+        <div class="mt-4 flex justify-end gap-2">
+          <button class="px-3 py-2 rounded border" @click="creating=false">Cancelar</button>
+          <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="createJudge">Guardar</button>
+        </div>
+
+        <p v-if="err" class="text-sm text-red-600 mt-2">{{ err }}</p>
+      </div>
+    </div>
+
+    <!-- Modal edición -->
+    <div v-if="editing" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl border w-full max-w-xl p-5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-semibold">Editar jurado</h3>
+          <button class="px-3 py-2 rounded border" @click="editing=false">Cerrar</button>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-3">
+          <input v-model="editForm.name" class="border rounded-lg px-3 py-2" placeholder="Nombre" />
+          <input v-model="editForm.email" class="border rounded-lg px-3 py-2" placeholder="Email" type="email" />
+          <input
+            v-model="editForm.password"
+            class="border rounded-lg px-3 py-2"
+            placeholder="Nueva contraseña (opcional)"
+            type="password"
+          />
+          <p class="text-xs text-gray-500">Solo completa este campo si deseas cambiar la contraseña del jurado.</p>
+        </div>
+
+        <div class="mt-4 flex justify-end gap-2">
+          <button class="px-3 py-2 rounded border" @click="editing=false">Cancelar</button>
+          <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="saveEdit">Guardar cambios</button>
+        </div>
+
+        <p v-if="editErr" class="text-sm text-red-600 mt-2">{{ editErr }}</p>
+      </div>
     </div>
 
     <!-- Modal asignación -->
@@ -95,28 +175,39 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue"
+import { computed, onMounted, reactive, ref } from "vue"
 import { useJudgesStore } from "@/stores/judges"
+import { useAuthStore } from "@/stores/auth"
 
 const st = useJudgesStore()
+const auth = useAuthStore()
 
 const form = reactive({ name: "", email: "", password: "" })
 const err = ref("")
+const creating = ref(false)
 
 const assigning = ref(false)
 const assignErr = ref("")
 const assignJudgeId = ref<number | null>(null)
 const assignJudgeName = ref("")
 const selectedCategoryIds = ref<number[]>([])
+const editing = ref(false)
+const editErr = ref("")
+const editJudgeId = ref<number | null>(null)
+const editForm = reactive({ name: "", email: "", password: "" })
 
 // Estado UI local para conteos: categoryId -> judgeIds
 const uiAssignments = ref<Record<number, number[]>>({})
+const presidentActionErr = ref("")
+
+const presidentJudge = computed(() => st.judges.find((j) => j.is_president) ?? auth.president)
 
 onMounted(loadAll)
 
 async function loadAll() {
   await st.fetchJudges()
   await st.fetchCategories()
+  await auth.fetchPresident()
 }
 
 async function createJudge() {
@@ -124,8 +215,54 @@ async function createJudge() {
   try {
     await st.createJudge({ ...form })
     form.name = ""; form.email = ""; form.password = ""
+    creating.value = false
   } catch (e: any) {
     err.value = e?.response?.data?.message || "Error creando jurado"
+  }
+}
+
+function openEdit(judge: { id: number; name: string; email: string }) {
+  editErr.value = ""
+  editJudgeId.value = judge.id
+  editForm.name = judge.name
+  editForm.email = judge.email
+  editForm.password = ""
+  editing.value = true
+}
+
+async function saveEdit() {
+  editErr.value = ""
+  try {
+    if (!editJudgeId.value) return
+    await st.updateJudge(editJudgeId.value, {
+      name: editForm.name.trim(),
+      email: editForm.email.trim(),
+      ...(editForm.password.trim() ? { password: editForm.password } : {}),
+    })
+    editing.value = false
+  } catch (e: any) {
+    editErr.value = e?.response?.data?.message || "Error actualizando jurado"
+  }
+}
+
+async function selectPresident(judge: { id: number; name: string; email: string; is_president?: boolean }) {
+  if (judge.is_president) return
+  presidentActionErr.value = ""
+  try {
+    await st.setPresident(judge.id)
+    await auth.fetchPresident()
+  } catch (e: any) {
+    presidentActionErr.value = e?.response?.data?.message || "Error definiendo presidente"
+  }
+}
+
+async function clearPresident() {
+  presidentActionErr.value = ""
+  try {
+    await st.clearPresident()
+    auth.president = null
+  } catch (e: any) {
+    presidentActionErr.value = e?.response?.data?.message || "Error quitando presidente"
   }
 }
 

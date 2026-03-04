@@ -1,7 +1,7 @@
 import { defineStore } from "pinia"
 import http from "@/api/http"
 
-export type Judge = { id: number; name: string; email: string; role: "judge" }
+export type Judge = { id: number; name: string; email: string; role: "judge"; is_president?: boolean }
 export type CategoryLite = { id: number; name: string; is_closed: boolean }
 
 export const useJudgesStore = defineStore("judges", {
@@ -38,10 +38,33 @@ export const useJudgesStore = defineStore("judges", {
       this.judges.unshift(data)
     },
 
+    async updateJudge(judgeId: number, payload: { name: string; email: string; password?: string }) {
+      const { data } = await http.put(`/admin/judges/${judgeId}`, payload)
+      const idx = this.judges.findIndex((j) => j.id === judgeId)
+      if (idx >= 0) this.judges[idx] = data
+    },
+
     async assignJudgeCategories(judgeId: number, categoryIds: number[]) {
       await http.post(`/admin/judges/${judgeId}/assign-categories`, { category_ids: categoryIds })
       // Nota: el API no devuelve asignaciones. Mantenemos estado UI local.
       // Si luego quieres un endpoint admin para ver asignaciones, lo añadimos.
+    },
+
+    async setPresident(judgeId: number) {
+      const { data } = await http.post(`/admin/judges/${judgeId}/set-president`)
+      this.judges = this.judges.map((j) => ({
+        ...j,
+        is_president: j.id === judgeId,
+      }))
+      return data?.judge
+    },
+
+    async clearPresident() {
+      await http.post("/admin/judges/clear-president")
+      this.judges = this.judges.map((j) => ({
+        ...j,
+        is_president: false,
+      }))
     },
 
     // Helpers UI: mantener conteo por categoría (máx 3)

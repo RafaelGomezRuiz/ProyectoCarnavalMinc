@@ -2,11 +2,13 @@ import { defineStore } from "pinia"
 import http from "@/api/http"
 
 type User = { id: number; name: string; email: string; role: "admin" | "judge" }
+type PresidentLite = { id: number; name: string; email: string; role: "judge"; is_president: true }
 
 export const useAuthStore = defineStore("auth", {
   state: () => ({
     token: localStorage.getItem("token") || "",
     user: (localStorage.getItem("user") ? JSON.parse(localStorage.getItem("user")!) : null) as User | null,
+    president: null as PresidentLite | null,
     loading: false,
     error: "" as string,
   }),
@@ -26,7 +28,7 @@ export const useAuthStore = defineStore("auth", {
         localStorage.setItem("token", this.token)
         localStorage.setItem("user", JSON.stringify(this.user))
       } catch (e: any) {
-        this.error = e?.response?.data?.message || "Error de login"
+        this.error = e?.response?.data?.message || e?.response?.data?.error || "Error de login"
         throw e
       } finally {
         this.loading = false
@@ -39,9 +41,18 @@ export const useAuthStore = defineStore("auth", {
         this.logoutLocal()
       }
     },
+    async fetchPresident() {
+      try {
+        const { data } = await http.get("/president")
+        this.president = data?.president ?? null
+      } catch {
+        this.president = null
+      }
+    },
     logoutLocal() {
       this.token = ""
       this.user = null
+      this.president = null
       localStorage.removeItem("token")
       localStorage.removeItem("user")
     },

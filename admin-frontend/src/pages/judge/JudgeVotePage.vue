@@ -91,7 +91,7 @@ async function loadCriteria() {
   loading.value = true
   error.value = ""
   try {
-    const { data } = await http.get("/judge/criteria")
+    const { data } = await http.get("/judge/criteria", { params: { category_id: categoryId } })
     criteria.value = data
     // inicializar si no existe
     criteria.value.forEach((c) => {

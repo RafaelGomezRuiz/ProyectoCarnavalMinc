@@ -9,6 +9,15 @@ export type Category = {
   allow_vote_edit: boolean
 }
 
+export type CategoryJudge = {
+  id: number
+  name: string
+  email: string
+  role: "judge"
+  is_president?: boolean
+  is_assigned?: boolean
+}
+
 export const useCategoriesStore = defineStore("categories", {
   state: () => ({
     items: [] as Category[],
@@ -49,6 +58,14 @@ export const useCategoriesStore = defineStore("categories", {
     async getRanking(id: number) {
       const { data } = await http.get(`/admin/categories/${id}/ranking`)
       return data
+    },
+    async getCategoryJudges(id: number) {
+      const { data } = await http.get(`/admin/categories/${id}/judges`)
+      return data as { category_id: number; judge_ids: number[]; judges: CategoryJudge[] }
+    },
+    async assignCategoryJudges(id: number, judgeIds: number[]) {
+      const { data } = await http.post(`/admin/categories/${id}/assign-judges`, { judge_ids: judgeIds })
+      return data as { message: string; judge_ids: number[] }
     },
   },
 })
