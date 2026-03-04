@@ -44,6 +44,6 @@ jobs:
         displayName: 'Desplegar Admin a Static Web App'
         inputs:
           azure_static_web_apps_api_token: $(SWA_TOKEN)
-          app_location: 'admin-frontend'
-          output_location: 'dist'
+          app_location: 'admin-frontend/dist'
+          output_location: ''
           skip_app_build: true
