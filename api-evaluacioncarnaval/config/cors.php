@@ -16,6 +16,7 @@ return [
         'http://localhost:8082',
         'http://127.0.0.1:8082',
         'https://gray-hill-00ca4c20f-preview.eastus2.4.azurestaticapps.net',
+        'https://gray-hill-00ca4c20f.4.azurestaticapps.net',
 
 
     ],
