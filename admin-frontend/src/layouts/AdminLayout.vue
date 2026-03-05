@@ -90,6 +90,7 @@ const adminLinks = [
   { label: "Criterios", to: "/admin/criteria" },
   { label: "Jurados", to: "/admin/judges" },
   { label: "Resultados", to: "/admin/results" },
+  { label: "Cronómetro", to: "/admin/timer" },
 ]
 
 const judgeLinks = [{ label: "Mis categorías", to: "/judge" }]

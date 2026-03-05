@@ -35,6 +35,22 @@
           >
             Exportar PDF
           </button>
+
+          <button
+            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
+            :disabled="!ranking.length"
+            @click="exportWinnersListPDF"
+          >
+            Lista de ganadores
+          </button>
+
+          <button
+            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
+            :disabled="categoryId === 0"
+            @click="exportCategoryWinnersPDF"
+          >
+            Reporte por categoría
+          </button>
         </div>
       </div>
 
@@ -121,9 +137,18 @@
         </section>
 
         <section class="table-shell xl:col-span-7">
-          <div class="border-b border-slate-200 px-5 py-4">
-            <h3 class="font-semibold text-slate-900">Ranking consolidado</h3>
-            <p class="text-sm text-slate-600">Suma de puntuaciones registradas por jurados.</p>
+          <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+            <div>
+              <h3 class="font-semibold text-slate-900">Ranking consolidado</h3>
+              <p class="text-sm text-slate-600">Suma de puntuaciones registradas por jurados.</p>
+            </div>
+            <button
+              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
+              :disabled="!ranking.length"
+              @click="exportRankingCSV"
+            >
+              Descargar ranking
+            </button>
           </div>
           <div class="overflow-auto">
             <table class="w-full text-sm">
@@ -299,6 +324,13 @@
             <h3 class="font-semibold text-slate-900">Reporte por categoría y jurado</h3>
             <p class="text-sm text-slate-600">Acumulado de puntos por jurado en cada categoría.</p>
           </div>
+          <button
+            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
+            :disabled="!judgeMatrixRows.length"
+            @click="exportJudgeMatrixCSV"
+          >
+            Descargar reporte
+          </button>
         </div>
 
         <div class="mt-4 overflow-auto">
@@ -335,9 +367,18 @@
             <h3 class="font-semibold text-slate-900">Detalle por jurado</h3>
             <p class="text-sm text-slate-600">Transparencia de calificaciones por comparsa y criterio.</p>
           </div>
-          <button class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" @click="toggleAllJudges">
-            {{ allExpanded ? "Contraer todo" : "Expandir todo" }}
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
+              :disabled="!perJudge.length"
+              @click="exportPerJudgeCSV"
+            >
+              Descargar detalle
+            </button>
+            <button class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" @click="toggleAllJudges">
+              {{ allExpanded ? "Contraer todo" : "Expandir todo" }}
+            </button>
+          </div>
         </div>
 
         <div class="mt-4 space-y-3">
@@ -503,6 +544,35 @@ const judgeCategoryGroups = computed(() => {
   })
 
   return Array.from(groups.values()).sort((a, b) => a.category_name.localeCompare(b.category_name))
+})
+
+const judgeMatrixRows = computed(() => {
+  const judgeColumns = perJudge.value
+    .map((j: any) => ({
+      judge_id: Number(j.judge_id),
+      judge_name: String(j.judge_name || `Jurado ${j.judge_id}`),
+    }))
+    .sort((a, b) => a.judge_name.localeCompare(b.judge_name))
+
+  const scoreMap = new Map<string, number>()
+  perJudge.value.forEach((judge: any) => {
+    const judgeId = Number(judge.judge_id)
+    ;(judge.rows || []).forEach((row: any) => {
+      const troupeId = Number(row.troupe_id)
+      scoreMap.set(`${troupeId}__${judgeId}`, Number(row.total || 0))
+    })
+  })
+
+  return ranking.value.map((row: any) => ({
+    category_name: String(row.category_name || ""),
+    parade_number: row.parade_number ?? "",
+    troupe_name: String(row.troupe_name || "-"),
+    total_score: Number(row.total_score || 0),
+    judge_scores: judgeColumns.map((judge) => ({
+      judge_name: judge.judge_name,
+      score: Number(scoreMap.get(`${Number(row.troupe_id)}__${judge.judge_id}`) || 0),
+    })),
+  }))
 })
 
 const maxScore = computed(() => {
@@ -715,5 +785,368 @@ function exportPDF() {
     ? "reporte_premiacion_todas_las_categorias.pdf"
     : `reporte_premiacion_categoria_${categoryId.value}.pdf`
   doc.save(fileName)
+}
+
+function exportWinnersListPDF() {
+  const rows = ranking.value
+  if (!rows.length) return
+
+  const doc = new jsPDF({ unit: "pt", format: "a4" })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const marginX = 40
+  const rightX = pageWidth - marginX
+  const colLabelX = marginX + 130
+  const colScoreX = marginX + 190
+  const colNameX = marginX + 335
+  const rowHeight = 20
+  const blockGap = 12
+  const colorGreen = [112, 173, 71] as const
+  const colorSoftGreen = [198, 224, 180] as const
+  const colorText = [15, 23, 42] as const
+  const generatedAt = new Date().toLocaleString()
+  const eventYear = new Date().getFullYear()
+
+  let y = 42
+  doc.setTextColor(...colorText)
+  doc.setFontSize(14)
+  doc.setFont("helvetica", "bold")
+  doc.text("Departamento de Folklore (DINAFOLK)", pageWidth / 2, y, { align: "center" })
+  y += 22
+  doc.setFontSize(11)
+  doc.text(`DESFILE NACIONAL DE CARNAVAL ${eventYear}`, pageWidth / 2, y, { align: "center" })
+  y += 16
+  doc.setFontSize(15)
+  doc.text("LISTA DE GANADORES", pageWidth / 2, y, { align: "center" })
+  y += 18
+  doc.setFontSize(10)
+  doc.setFont("helvetica", "normal")
+  doc.text(`Generado: ${generatedAt}`, pageWidth / 2, y, { align: "center" })
+  y += 12
+  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, pageWidth / 2, y, { align: "center" })
+  y += 20
+
+  const drawTableHeader = () => {
+    doc.setFillColor(...colorSoftGreen)
+    doc.rect(colScoreX - 8, y - 10, rightX - (colScoreX - 8), 20, "F")
+    doc.setFontSize(10)
+    doc.setFont("helvetica", "bold")
+    doc.text("Calificacion", colScoreX, y + 4)
+    doc.text("Nombre de la Comparsa", colNameX, y + 4)
+    y += 18
+  }
+  drawTableHeader()
+
+  const grouped = new Map<string, any[]>()
+  rows.forEach((r: any) => {
+    const categoryName = String(r.category_name || "Sin categoria")
+    if (!grouped.has(categoryName)) grouped.set(categoryName, [])
+    grouped.get(categoryName)!.push(r)
+  })
+
+  const labels = ["1er lugar:", "2do lugar:", "3er lugar:"]
+  const categoriesOrdered = Array.from(grouped.keys()).sort((a, b) => a.localeCompare(b))
+
+  const ensurePage = (nextLines: number) => {
+    const needed = nextLines * rowHeight
+    if (y + needed < pageHeight - 155) return
+    doc.addPage()
+    y = 44
+    drawTableHeader()
+  }
+
+  categoriesOrdered.forEach((categoryName) => {
+    ensurePage(6)
+
+    const top = (grouped.get(categoryName) || [])
+      .slice()
+      .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
+      .slice(0, 3)
+
+    doc.setFillColor(...colorGreen)
+    doc.rect(marginX, y + 2, 132, rowHeight * 3 + 8, "F")
+    doc.setTextColor(255, 255, 255)
+    doc.setFont("helvetica", "bold")
+    doc.setFontSize(8.5)
+    doc.text(categoryName.toUpperCase(), marginX + 66, y + rowHeight * 2, { align: "center", maxWidth: 120 })
+    doc.setTextColor(...colorText)
+    doc.setFontSize(10)
+
+    labels.forEach((label, idx) => {
+      const winner = top[idx]
+      const rowY = y + rowHeight * (idx + 1)
+      doc.setFont("helvetica", "bold")
+      doc.text(label, colLabelX, rowY)
+      doc.setFont("helvetica", "normal")
+      doc.text(String(winner?.total_score ?? "-"), colScoreX, rowY)
+      doc.text(String(winner?.troupe_name ?? "-"), colNameX, rowY, { maxWidth: rightX - colNameX })
+      doc.line(colScoreX - 2, rowY + 4, colNameX - 12, rowY + 4)
+      doc.line(colNameX - 2, rowY + 4, rightX, rowY + 4)
+    })
+
+    y += rowHeight * 4 + blockGap
+  })
+
+  ensurePage(3)
+  const grand = rows
+    .slice()
+    .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))[0]
+
+  doc.setFillColor(...colorGreen)
+  doc.rect(marginX, y + 4, 132, rowHeight + 6, "F")
+  doc.setFillColor(...colorSoftGreen)
+  doc.rect(colScoreX - 8, y + 4, rightX - (colScoreX - 8), rowHeight + 6, "F")
+  doc.setTextColor(255, 255, 255)
+  doc.setFont("helvetica", "bold")
+  doc.text("GRAN PREMIO", marginX + 66, y + rowHeight - 1, { align: "center" })
+  doc.setTextColor(...colorText)
+  doc.setFont("helvetica", "bold")
+  doc.text("1er lugar:", colLabelX, y + rowHeight - 1)
+  doc.setFont("helvetica", "normal")
+  doc.text(String(grand?.total_score ?? "-"), colScoreX, y + rowHeight - 1)
+  doc.text(String(grand?.troupe_name ?? "-"), colNameX, y + rowHeight - 1, { maxWidth: rightX - colNameX })
+  doc.line(colScoreX - 2, y + rowHeight + 3, colNameX - 12, y + rowHeight + 3)
+  doc.line(colNameX - 2, y + rowHeight + 3, rightX, y + rowHeight + 3)
+  y += rowHeight + 42
+
+  const judges = perJudge.value.map((j: any) => String(j.judge_name || "")).filter(Boolean)
+  if (judges.length) {
+    const signatureRows = Math.ceil(judges.length / 4)
+    ensurePage(signatureRows * 3 + 3)
+    doc.setFont("helvetica", "bold")
+    doc.text("Firmas del Jurado", marginX, y)
+    y += 18
+    doc.setFont("helvetica", "normal")
+
+    const gap = 12
+    const cols = 4
+    const colW = (rightX - marginX - gap * (cols - 1)) / cols
+    judges.forEach((name, idx) => {
+      const col = idx % cols
+      const row = Math.floor(idx / cols)
+      const baseY = y + row * 48
+      const startX = marginX + col * (colW + gap)
+      doc.line(startX, baseY, startX + colW, baseY)
+      doc.text(name, startX + colW / 2, baseY + 14, { align: "center" })
+      doc.text("Jurado", startX + colW / 2, baseY + 27, { align: "center" })
+    })
+  }
+
+  const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
+  doc.save(`lista_ganadores_${suffix}.pdf`)
+}
+
+async function exportCategoryWinnersPDF() {
+  if (categoryId.value === 0) {
+    alert("Selecciona una categoría para generar el reporte.")
+    return
+  }
+
+  await st.fetchCategoryResults(categoryId.value)
+  if (st.error) {
+    alert(st.error)
+    return
+  }
+
+  const rows = ranking.value
+  if (!rows.length) {
+    alert("No hay resultados disponibles para esta categoría.")
+    return
+  }
+
+  const categoryName = selectedCategory.value?.name || st.category?.name || "Sin categoria"
+  const top = rows
+    .slice()
+    .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
+    .slice(0, 3)
+
+  const doc = new jsPDF({ unit: "pt", format: "a4" })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const marginX = 46
+  const rightX = pageWidth - marginX
+  const colorGreen = [22, 128, 71] as const
+  const colorText = [15, 23, 42] as const
+  const year = new Date().getFullYear()
+
+  let y = 58
+  doc.setDrawColor(...colorGreen)
+  doc.setLineWidth(2)
+  doc.rect(marginX, y - 18, rightX - marginX, 78)
+
+  doc.setTextColor(...colorText)
+  doc.setFont("helvetica", "bold")
+  doc.setFontSize(20)
+  doc.text("Departamento de Folklore (DINAFOLK)", pageWidth / 2, y + 29, { align: "center" })
+
+  y += 88
+  doc.setFontSize(14)
+  doc.text(`DESFILE NACIONAL DE CARNAVAL ${year}`, pageWidth / 2, y, { align: "center" })
+  y += 22
+  doc.setFontSize(16)
+  doc.text("LISTA DE GANADORES", pageWidth / 2, y, { align: "center" })
+
+  y += 74
+  const categoryBoxX = marginX + 22
+  const categoryBoxY = y - 8
+  const categoryBoxW = 176
+  const categoryBoxH = 92
+  doc.setDrawColor(...colorGreen)
+  doc.setLineWidth(1.2)
+  doc.rect(categoryBoxX, categoryBoxY, categoryBoxW, categoryBoxH)
+  doc.setFontSize(12.5)
+  doc.setFont("helvetica", "bold")
+  doc.text(categoryName.toUpperCase(), categoryBoxX + categoryBoxW / 2, categoryBoxY + categoryBoxH / 2 + 4, {
+    align: "center",
+    maxWidth: categoryBoxW - 12,
+  })
+
+  const labelX = categoryBoxX + categoryBoxW + 28
+  const lineStartX = labelX + 82
+  const lineEndX = rightX
+  const labels = ["1er lugar:", "2do lugar:", "3er lugar:"]
+  const rowGap = 34
+
+  labels.forEach((label, idx) => {
+    const rowY = y + idx * rowGap
+    doc.setFont("helvetica", "bold")
+    doc.setFontSize(13)
+    doc.text(label, labelX, rowY)
+    doc.setFont("helvetica", "normal")
+    const winner = top[idx]
+    const text = winner?.troupe_name ? String(winner.troupe_name) : ""
+    if (text) {
+      doc.text(text, lineStartX + 8, rowY, { maxWidth: lineEndX - lineStartX - 14 })
+    }
+    doc.setDrawColor(31, 41, 55)
+    doc.setLineWidth(1.2)
+    doc.line(lineStartX, rowY + 6, lineEndX, rowY + 6)
+  })
+
+  const judges = Array.from(new Set(perJudge.value.map((j: any) => String(j.judge_name || "").trim()).filter(Boolean)))
+  if (judges.length) {
+    const cols = Math.min(4, judges.length)
+    const gap = 16
+    const blockW = (rightX - marginX - gap * (cols - 1)) / cols
+    const rowHeight = 50
+    const totalRows = Math.ceil(judges.length / cols)
+    let footerY = pageHeight - 74 - totalRows * rowHeight
+    footerY = Math.max(510, footerY)
+
+    judges.forEach((name, idx) => {
+      const col = idx % cols
+      const row = Math.floor(idx / cols)
+      const x = marginX + col * (blockW + gap)
+      const yRow = footerY + row * rowHeight
+      doc.setDrawColor(31, 41, 55)
+      doc.setLineWidth(1.2)
+      doc.line(x, yRow, x + blockW, yRow)
+      doc.setFont("helvetica", "bold")
+      doc.setFontSize(11.5)
+      doc.text(name, x + blockW / 2, yRow + 17, { align: "center", maxWidth: blockW - 8 })
+      doc.text("Jurado", x + blockW / 2, yRow + 34, { align: "center" })
+    })
+  }
+
+  doc.save(`reporte_categoria_${categoryId.value}_ganadores.pdf`)
+}
+
+function exportRankingCSV() {
+  if (!ranking.value.length) return
+  const header = ["Lugar", "Numero", "Comparsa", "Categoria", "Total", "Jurados"]
+  const lines = [header.map(escapeCsv).join(",")]
+
+  ranking.value.forEach((r: any, idx: number) => {
+    lines.push(
+      [
+        String(idx + 1),
+        String(r.parade_number ?? ""),
+        String(r.troupe_name ?? ""),
+        String(r.category_name ?? ""),
+        String(r.total_score ?? 0),
+        String(r.judges_total ?? 0),
+      ]
+        .map(escapeCsv)
+        .join(",")
+    )
+  })
+
+  const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
+  downloadCSV(`ranking_${suffix}.csv`, lines)
+}
+
+function exportJudgeMatrixCSV() {
+  if (!judgeMatrixRows.value.length) return
+
+  const judgeNames = judgeMatrixRows.value[0]?.judge_scores.map((j) => j.judge_name) || []
+  const header = [
+    ...(categoryId.value === 0 ? ["Categoria"] : []),
+    "Numero",
+    "Comparsa",
+    ...judgeNames,
+    "TOTAL",
+  ]
+
+  const lines = [header.map(escapeCsv).join(",")]
+
+  judgeMatrixRows.value.forEach((row) => {
+    const values = [
+      ...(categoryId.value === 0 ? [row.category_name || "-"] : []),
+      String(row.parade_number ?? ""),
+      row.troupe_name,
+      ...row.judge_scores.map((j) => String(j.score)),
+      String(row.total_score),
+    ]
+    lines.push(values.map(escapeCsv).join(","))
+  })
+
+  const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
+  downloadCSV(`reporte_categoria_jurado_${suffix}.csv`, lines)
+}
+
+function exportPerJudgeCSV() {
+  if (!perJudge.value.length) return
+  const header = ["Jurado", "Categoria", "Numero", "Comparsa", "Total", "Detalle criterios"]
+  const lines = [header.map(escapeCsv).join(",")]
+
+  perJudge.value.forEach((judge: any) => {
+    const judgeName = String(judge.judge_name || `Jurado ${judge.judge_id}`)
+    ;(judge.rows || []).forEach((row: any) => {
+      const detail = (row.by_criterion || [])
+        .map((c: any) => `${c.criterion_name}: ${c.score}`)
+        .join(" | ")
+      lines.push(
+        [
+          judgeName,
+          String(row.category_name || ""),
+          String(row.parade_number ?? ""),
+          String(row.troupe_name || "-"),
+          String(row.total || 0),
+          detail,
+        ]
+          .map(escapeCsv)
+          .join(",")
+      )
+    })
+  })
+
+  const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
+  downloadCSV(`detalle_jurados_${suffix}.csv`, lines)
+}
+
+function escapeCsv(value: string) {
+  return `"${String(value ?? "").replace(/"/g, '""')}"`
+}
+
+function downloadCSV(fileName: string, lines: string[]) {
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
 }
 </script>

@@ -9,6 +9,7 @@ import CategoriesPage from "@/pages/admin/CategoriesPage.vue"
 import TroupesPage from "@/pages/admin/TroupesPage.vue"
 import CriteriaPage from "@/pages/admin/CriteriaPage.vue"
 import JudgesPage from "@/pages/admin/JudgesPage.vue"
+import TimerPage from "@/pages/admin/TimerPage.vue"
 
 import JudgeHome from "@/pages/judge/JudgeHome.vue"
 import JudgeTroupesPage from "@/pages/judge/JudgeTroupesPage.vue"
@@ -31,6 +32,7 @@ const router = createRouter({
         { path: "criteria", component: CriteriaPage },
         { path: "judges", component: JudgesPage },
         { path: "results", component: ResultsPage },
+        { path: "timer", component: TimerPage },
       ],
     },
 
