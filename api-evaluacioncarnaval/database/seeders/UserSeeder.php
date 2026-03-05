@@ -19,7 +19,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Admin Carnaval',
                 'password' => Hash::make('password'),
-                'role' => User::ROL_ADMIN,
+                'role' => User::ROL_SUPERVISOR,
             ]
         );
 
@@ -39,7 +39,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Soporte',
                 'password' => Hash::make('password'),
-                'role' => User::ROL_JUDGE,
+                'role' => User::ROL_SUPERVISOR,
             ]
         );
 
@@ -48,7 +48,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Kenia Garcia',
                 'password' => Hash::make('password'),
-                'role' => User::ROL_JUDGE,
+                'role' => User::ROL_SUPERVISOR,
             ]
         );
 
@@ -57,7 +57,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Leon Campusano',
                 'password' => Hash::make('password'),
-                'role' => User::ROL_JUDGE,
+                'role' => User::ROL_SUPERVISOR,
             ]
         );
 
@@ -66,7 +66,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Kelza Suazo',
                 'password' => Hash::make('password'),
-                'role' => User::ROL_JUDGE,
+                'role' => User::ROL_SUPERVISOR,
             ]
         );
     }
