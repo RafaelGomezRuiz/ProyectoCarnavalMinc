@@ -39,7 +39,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Soporte',
                 'password' => Hash::make('password'),
-                'role' => User::ROL_SUPERVISOR,
+                'role' => User::ROL_JUDGE,
             ]
         );
 
