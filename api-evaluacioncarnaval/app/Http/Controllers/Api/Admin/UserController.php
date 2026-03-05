@@ -13,7 +13,7 @@ class UserController extends Controller
     /** Sólo admins pueden gestionar usuarios */
     protected function ensureAdmin(Request $request): void
     {
-        if ($request->user()?->role !== User::ROL_ADMIN) {
+        if (!in_array($request->user()?->role, [User::ROL_ADMIN, User::ROL_SUPERVISOR], true)) {
             abort(403, 'Solo los administradores pueden realizar esta acción.');
         }
     }

@@ -11,7 +11,12 @@ class EnsureUserRole
     {
         $user = $request->user();
 
-        if (!$user || $user->role !== $role) {
+        $allowedRoles = [$role];
+        if ($role === 'admin') {
+            $allowedRoles[] = 'supervisor';
+        }
+
+        if (!$user || !in_array($user->role, $allowedRoles, true)) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
