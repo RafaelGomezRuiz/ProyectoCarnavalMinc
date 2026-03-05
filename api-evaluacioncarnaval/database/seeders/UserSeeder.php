@@ -23,11 +23,29 @@ class UserSeeder extends Seeder
             ]
         );
 
-        for ($i = 1; $i <= 15; $i++) {
+        $judges = [
+            'Luisa Mateo Dicló',
+            'Carlos Andújar',
+            'Ana María Henríquez',
+            'Henry Brito',
+            'Edis Sánchez',
+            'Soraya Aracena',
+            'Awilda Reyes',
+            'Manuela Féliz',
+            'Jonathan De Oleo',
+            'Franklin Soto',
+            'Pedro Julio Quezada',
+            'Manuel Guillén',
+            'Maritza Reyes',
+            'Mauricio Salomón',
+        ];
+
+        foreach ($judges as $index => $judgeName) {
+            $judgeNumber = $index + 1;
             User::updateOrCreate(
-                ['email' => "judge{$i}@carnaval.test"],
+                ['email' => "judge{$judgeNumber}@carnaval.test"],
                 [
-                    'name' => "Juez {$i}",
+                    'name' => $judgeName,
                     'password' => Hash::make('password'),
                     'role' => User::ROL_JUDGE,
                 ]
