@@ -27,6 +27,7 @@ jobs:
       - script: |
           npm ci
           npm run build
+          cp staticwebapp.config.json dist/
         displayName: 'Instalar dependencias y compilar'
         workingDirectory: '$(System.DefaultWorkingDirectory)/admin-frontend'
 
