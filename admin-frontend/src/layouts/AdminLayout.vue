@@ -32,12 +32,12 @@
         <div class="panel-surface p-3">
           <div class="mb-3 rounded-xl bg-gradient-to-r from-slate-900 to-blue-900 px-4 py-4 text-white">
             <p class="text-xs uppercase tracking-[0.16em] text-white/80">Módulo activo</p>
-            <p class="mt-1 text-sm font-semibold">{{ auth.isAdmin ? "Administración" : "Jurado" }}</p>
+            <p class="mt-1 text-sm font-semibold">{{ auth.isAdminLike ? "Administración" : "Jurado" }}</p>
           </div>
 
           <nav class="space-y-1.5">
             <RouterLink
-              v-if="auth.isAdmin"
+              v-if="auth.isAdminLike"
               v-for="item in adminLinks"
               :key="item.to"
               v-slot="{ isActive, href, navigate }"

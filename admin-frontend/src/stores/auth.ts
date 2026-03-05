@@ -1,7 +1,7 @@
 import { defineStore } from "pinia"
 import http from "@/api/http"
 
-type User = { id: number; name: string; email: string; role: "admin" | "judge" }
+type User = { id: number; name: string; email: string; role: "admin" | "judge" | "supervisor" }
 type PresidentLite = { id: number; name: string; email: string; role: "judge"; is_president: true }
 
 export const useAuthStore = defineStore("auth", {
@@ -15,6 +15,8 @@ export const useAuthStore = defineStore("auth", {
   getters: {
     isAuthed: (s) => !!s.token,
     isAdmin: (s) => s.user?.role === "admin",
+    isSupervisor: (s) => s.user?.role === "supervisor",
+    isAdminLike: (s) => s.user?.role === "admin" || s.user?.role === "supervisor",
     isJudge: (s) => s.user?.role === "judge",
   },
   actions: {

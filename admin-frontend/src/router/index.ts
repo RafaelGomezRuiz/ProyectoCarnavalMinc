@@ -58,8 +58,11 @@ router.beforeEach((to) => {
   if (to.meta?.auth && !auth.isAuthed) return "/login"
 
   const role = to.meta?.role as ("admin" | "judge" | undefined)
-  if (role && auth.user?.role !== role) {
-    if (auth.isAdmin) return "/admin"
+  const canAccessAdmin = role === "admin" && auth.isAdminLike
+  const canAccessJudge = role === "judge" && auth.isJudge
+
+  if (role && !canAccessAdmin && !canAccessJudge) {
+    if (auth.isAdminLike) return "/admin"
     if (auth.isJudge) return "/judge"
     return "/login"
   }
