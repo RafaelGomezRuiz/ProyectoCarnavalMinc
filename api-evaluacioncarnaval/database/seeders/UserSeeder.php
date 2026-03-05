@@ -14,29 +14,59 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-//        User::firstOrCreate(
-//            ['email' => 'kaking.choi@cultura.gob.do'], // Busca un usuario con este email
-//            [
-//                'name' => 'Kaking Choi',
-//                'password' => Hash::make('password'), // La contraseña será "password"
-//
-//            ]
-//        );
         User::updateOrCreate(
             ['email' => 'kaking.choi@cultura.gob.do'],
             [
                 'name' => 'Admin Carnaval',
-                'password' => Hash::make('password!'),
-                'role' => 'admin',
+                'password' => Hash::make('password'),
+                'role' => User::ROL_ADMIN,
+            ]
+        );
+
+        for ($i = 1; $i <= 15; $i++) {
+            User::updateOrCreate(
+                ['email' => "judge{$i}@carnaval.test"],
+                [
+                    'name' => "Juez {$i}",
+                    'password' => Hash::make('password'),
+                    'role' => User::ROL_JUDGE,
+                ]
+            );
+        }
+
+        User::updateOrCreate(
+            ['email' => 'soporte@cultura.gob.do'],
+            [
+                'name' => 'Soporte',
+                'password' => Hash::make('password'),
+                'role' => User::ROL_SUPERVISOR,
             ]
         );
 
         User::updateOrCreate(
-            ['email' => 'judge1@carnaval.test'],
+            ['email' => 'kenia.garcia@cultura.gob.do'],
             [
-                'name' => 'Juez 1',
-                'password' => Hash::make('password!'),
-                'role' => 'judge',
+                'name' => 'Kenia Garcia',
+                'password' => Hash::make('password'),
+                'role' => User::ROL_JUDGE,
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'leon.campusano@cultura.gob.do'],
+            [
+                'name' => 'Leon Campusano',
+                'password' => Hash::make('password'),
+                'role' => User::ROL_JUDGE,
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'kelza.suazo@cultura.gob.do'],
+            [
+                'name' => 'Kelza Suazo',
+                'password' => Hash::make('password'),
+                'role' => User::ROL_JUDGE,
             ]
         );
     }
