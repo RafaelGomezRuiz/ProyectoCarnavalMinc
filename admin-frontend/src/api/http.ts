@@ -1,9 +1,7 @@
 import axios from "axios"
 import { useAuthStore } from "@/stores/auth"
 
-const baseURL = import.meta.env.PROD
-  ? "https://api-carnaval-2026.azurewebsites.net/api"
-  : "http://127.0.0.1:8001/api"
+const baseURL = "https://api-carnaval-2026.azurewebsites.net/api"
 
 const http = axios.create({
   baseURL,
