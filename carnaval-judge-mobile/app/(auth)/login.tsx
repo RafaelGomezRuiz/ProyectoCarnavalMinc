@@ -4,18 +4,30 @@ import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, Pressable, Text, TextInput, View } from "react-native"
 
+const LOGIN_TIMEOUT_MS = 15000
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return Promise.race<T>([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("Tiempo de espera agotado al conectar con el servidor.")), timeoutMs)
+    ),
+  ])
+}
+
 export default function Login() {
   const router = useRouter()
   const { login } = useAuth()
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function onLogin() {
     setBusy(true)
     try {
-      await login(email.trim(), password)
+      await withTimeout(login(email.trim(), password), LOGIN_TIMEOUT_MS)
       router.replace("/(judge)/home")
     } catch (e: any) {
       Alert.alert("Login", e?.response?.data?.message || e?.response?.data?.error || e?.message || "Error")
@@ -64,7 +76,7 @@ export default function Login() {
           style={{
             backgroundColor: palette.primary,
             borderRadius: 16,
-            padding: 14,
+            padding: 15,
           }}
         >
           <Text style={{ color: "#DBEAFE", fontSize: 11, fontWeight: "800", letterSpacing: 1 }}>
@@ -72,6 +84,14 @@ export default function Login() {
           </Text>
           <Text style={{ color: "white", fontSize: 22, fontWeight: "800", marginTop: 4 }}>Carnaval 2026</Text>
           <Text style={{ color: "#CBD5E1", marginTop: 2 }}>Acceso para jurados autorizados</Text>
+          <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
+            <View style={{ backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5 }}>
+              <Text style={{ color: "white", fontSize: 11, fontWeight: "700" }}>Ministerio de Cultura</Text>
+            </View>
+            <View style={{ backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5 }}>
+              <Text style={{ color: "white", fontSize: 11, fontWeight: "700" }}>Panel Jurado</Text>
+            </View>
+          </View>
         </View>
 
         <Text style={{ color: palette.textMuted, fontSize: 13 }}>
@@ -94,21 +114,35 @@ export default function Login() {
             color: palette.text,
           }}
         />
-        <TextInput
-          placeholder="Contraseña"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-          placeholderTextColor="#94A3B8"
+        <View
           style={{
             borderWidth: 1,
             borderColor: palette.border,
             backgroundColor: palette.surfaceSoft,
             borderRadius: 14,
-            padding: 13,
-            color: palette.text,
+            paddingHorizontal: 13,
+            flexDirection: "row",
+            alignItems: "center",
           }}
-        />
+        >
+          <TextInput
+            placeholder="Contraseña"
+            secureTextEntry={!showPassword}
+            value={password}
+            onChangeText={setPassword}
+            placeholderTextColor="#94A3B8"
+            style={{
+              flex: 1,
+              paddingVertical: 13,
+              color: palette.text,
+            }}
+          />
+          <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
+            <Text style={{ color: palette.primary, fontWeight: "700" }}>
+              {showPassword ? "Ocultar" : "Mostrar"}
+            </Text>
+          </Pressable>
+        </View>
 
         <Pressable
           onPress={onLogin}

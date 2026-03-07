@@ -12,6 +12,8 @@ export default function CategoryTroupes() {
 
   const [items, setItems] = useState<any[]>([])
   const [voted, setVoted] = useState<Set<number>>(new Set())
+  const [history, setHistory] = useState<any[]>([])
+  const [showHistory, setShowHistory] = useState(false)
   const [loading, setLoading] = useState(false)
   const [q, setQ] = useState("")
 
@@ -24,6 +26,7 @@ export default function CategoryTroupes() {
       ])
       setItems(tr.data)
       setVoted(new Set((hist.data?.voted_troupe_ids || []).map((x: any) => Number(x))))
+      setHistory(hist.data?.history || [])
     } catch (e: any) {
       Alert.alert("Error", e?.response?.data?.message || "No se pudo cargar")
     } finally {
@@ -39,23 +42,35 @@ export default function CategoryTroupes() {
     return items.filter((t) => t.name.toLowerCase().includes(s) || String(t.parade_number).includes(s))
   }, [items, q])
 
+  const historyByTroupe = useMemo(() => {
+    const map = new Map<number, any>()
+    history.forEach((h) => map.set(Number(h.troupe_id), h))
+    return map
+  }, [history])
+
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg, padding: 16, gap: 10 }}>
       <View
         style={{
-          backgroundColor: palette.surface,
+          backgroundColor: palette.primary,
           borderRadius: 18,
-          borderWidth: 1,
-          borderColor: palette.border,
           padding: 14,
           ...shadowCard,
         }}
       >
-        <Text style={{ color: palette.primary, fontSize: 11, fontWeight: "800", letterSpacing: 0.8 }}>COMPARSAS</Text>
-        <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800", marginTop: 2 }}>Lista de evaluación</Text>
-        <Text style={{ color: palette.textMuted, marginTop: 4, fontSize: 13 }}>
+        <Text style={{ color: "#BFDBFE", fontSize: 11, fontWeight: "800", letterSpacing: 0.8 }}>COMPARSAS</Text>
+        <Text style={{ color: "white", fontSize: 18, fontWeight: "800", marginTop: 2 }}>Lista de evaluación</Text>
+        <Text style={{ color: "#DBEAFE", marginTop: 4, fontSize: 13 }}>
           Busque por nombre o número de desfile y entre a puntuar.
         </Text>
+        <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
+          <View style={{ backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 }}>
+            <Text style={{ color: "white", fontWeight: "700", fontSize: 12 }}>Total: {items.length}</Text>
+          </View>
+          <View style={{ backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 }}>
+            <Text style={{ color: "white", fontWeight: "700", fontSize: 12 }}>Evaluadas: {voted.size}</Text>
+          </View>
+        </View>
       </View>
 
       <PresidentBanner />
@@ -75,6 +90,76 @@ export default function CategoryTroupes() {
         }}
       />
 
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: palette.border,
+          backgroundColor: palette.surface,
+          borderRadius: 14,
+          padding: 12,
+          ...shadowCard,
+        }}
+      >
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ color: palette.text, fontWeight: "800" }}>Mi historial en esta categoría</Text>
+          <Pressable
+            onPress={() => setShowHistory((v) => !v)}
+            style={{
+              borderWidth: 1,
+              borderColor: palette.border,
+              backgroundColor: palette.surfaceSoft,
+              borderRadius: 10,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+            }}
+          >
+            <Text style={{ color: palette.primary, fontWeight: "700", fontSize: 12 }}>
+              {showHistory ? "Ocultar" : "Ver historial"}
+            </Text>
+          </Pressable>
+        </View>
+        {showHistory ? (
+          history.length === 0 ? (
+            <Text style={{ color: palette.textMuted, marginTop: 6, fontSize: 12 }}>Aún no has votado comparsas.</Text>
+          ) : (
+            <View style={{ marginTop: 8, gap: 8 }}>
+              {history.map((h) => (
+                <Pressable
+                  key={h.troupe_id}
+                  onPress={() => router.push(`/(judge)/vote/${catId}/${h.troupe_id}`)}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderRadius: 10,
+                    backgroundColor: palette.surfaceSoft,
+                    padding: 10,
+                  }}
+                >
+                  <Text style={{ color: palette.text, fontWeight: "700" }}>
+                    #{h.parade_number} - {h.troupe_name}
+                  </Text>
+                  <Text style={{ color: palette.textMuted, marginTop: 3, fontSize: 12 }}>
+                    Total: {h.total_score} | Última edición: {h.updated_at ? String(h.updated_at).replace("T", " ").slice(0, 16) : "-"}
+                  </Text>
+                  {Array.isArray(h.criteria) && h.criteria.length ? (
+                    <View style={{ marginTop: 6, gap: 3 }}>
+                      {h.criteria.map((c: any) => (
+                        <Text key={`${h.troupe_id}-${c.criterion_id}`} style={{ color: palette.textMuted, fontSize: 11 }}>
+                          {c.criterion_name}: {c.score}/10
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
+                  <Text style={{ color: palette.primary, marginTop: 6, fontSize: 12, fontWeight: "700" }}>
+                    Toque para modificar y reenviar
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )
+        ) : null}
+      </View>
+
       <FlatList
         contentContainerStyle={{ paddingBottom: 14 }}
         data={filtered}
@@ -82,6 +167,14 @@ export default function CategoryTroupes() {
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
         renderItem={({ item }) => {
           const done = voted.has(item.id)
+          const hist = historyByTroupe.get(Number(item.id))
+          const savedScore = hist?.total_score
+          const provinceName =
+            item?.province_name ||
+            item?.province ||
+            item?.provincia ||
+            item?.origin_province ||
+            "Provincia no registrada"
           return (
             <Pressable
               onPress={() => router.push(`/(judge)/vote/${catId}/${item.id}`)}
@@ -97,6 +190,12 @@ export default function CategoryTroupes() {
             >
               <Text style={{ fontWeight: "800", color: palette.text }}>
                 #{item.parade_number} - {item.name}
+              </Text>
+              <Text style={{ color: palette.textMuted, marginTop: 4, fontSize: 12 }}>
+                Provincia: {provinceName}
+              </Text>
+              <Text style={{ color: palette.primary, marginTop: 2, fontSize: 12, fontWeight: "700" }}>
+                Mi puntaje guardado: {savedScore != null ? savedScore : "-"}
               </Text>
               <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <View

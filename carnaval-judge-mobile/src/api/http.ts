@@ -2,7 +2,11 @@ import { clearToken, clearUser, getToken } from "@/src/auth/token"
 import axios from "axios"
 import Constants from "expo-constants"
 
-const baseURL = Constants.expoConfig?.extra?.API_URL as string
+const PROD_API_URL = "https://api-carnaval-2026.azurewebsites.net/api"
+const baseURL =
+  (Constants.expoConfig?.extra?.API_URL as string | undefined) ||
+  // Fallback para builds donde expoConfig no viene inyectado.
+  PROD_API_URL
 
 export const http = axios.create({
   baseURL,

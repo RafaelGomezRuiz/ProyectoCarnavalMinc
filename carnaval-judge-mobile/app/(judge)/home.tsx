@@ -1,5 +1,7 @@
 import { http } from "@/src/api/http"
+import { canAccessMobileAdmin } from "@/src/auth/access"
 import { useAuth } from "@/src/auth/useAuth"
+import { flushPendingVotes, getPendingVotesCount } from "@/src/offline/vote-queue"
 import { palette, shadowCard } from "@/src/ui/theme"
 import { useRouter } from "expo-router"
 import { useEffect, useState } from "react"
@@ -8,14 +10,20 @@ import { PresidentBanner } from "@/components/president-banner"
 
 export default function Home() {
   const router = useRouter()
-  const { logout } = useAuth()
+  const { logout, user } = useAuth()
 
   const [items, setItems] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
+  const [pendingVotes, setPendingVotes] = useState(0)
+  const openCount = items.filter((x) => !x.is_closed).length
+  const closedCount = items.filter((x) => !!x.is_closed).length
+  const canAdmin = canAccessMobileAdmin(user)
 
   async function load() {
     setLoading(true)
     try {
+      const sync = await flushPendingVotes()
+      setPendingVotes(sync.pending)
       const { data } = await http.get("/judge/my-categories")
       setItems(data)
     } catch (e: any) {
@@ -25,7 +33,12 @@ export default function Home() {
     }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    ;(async () => {
+      setPendingVotes(await getPendingVotesCount())
+      await load()
+    })()
+  }, [])
 
   async function onLogout() {
     await logout()
@@ -34,6 +47,28 @@ export default function Home() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg, padding: 16 }}>
+      <View
+        style={{
+          position: "absolute",
+          width: 220,
+          height: 220,
+          borderRadius: 999,
+          right: -90,
+          top: -70,
+          backgroundColor: "#DCE7FB",
+        }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          width: 180,
+          height: 180,
+          borderRadius: 999,
+          left: -80,
+          bottom: 130,
+          backgroundColor: "#FDEBD3",
+        }}
+      />
       <View
         style={{
           backgroundColor: palette.primary,
@@ -48,14 +83,61 @@ export default function Home() {
             <Text style={{ color: "#BFDBFE", fontSize: 11, fontWeight: "800", letterSpacing: 0.8 }}>JURADO</Text>
             <Text style={{ color: "white", fontSize: 20, fontWeight: "800", marginTop: 2 }}>Mis categorías</Text>
           </View>
-          <Pressable
-            onPress={onLogout}
-            style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
-          >
-            <Text style={{ color: "white", fontWeight: "700" }}>Salir</Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {user?.is_president ? (
+              <Pressable
+                onPress={() => router.push("/(judge)/voting-progress")}
+                style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
+              >
+                <Text style={{ color: "white", fontWeight: "700" }}>Control votos</Text>
+              </Pressable>
+            ) : null}
+            {user?.is_president ? (
+              <Pressable
+                onPress={() => router.push("/(judge)/tie-breaks")}
+                style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
+              >
+                <Text style={{ color: "white", fontWeight: "700" }}>Desempates</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => router.push("/(judge)/settings")}
+              style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
+            >
+              <Text style={{ color: "white", fontWeight: "700" }}>Ajustes</Text>
+            </Pressable>
+            {canAdmin ? (
+              <Pressable
+                onPress={() => router.push("/(judge)/admin-tools")}
+                style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
+              >
+                <Text style={{ color: "white", fontWeight: "700" }}>Panel admin</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={onLogout}
+              style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
+            >
+              <Text style={{ color: "white", fontWeight: "700" }}>Salir</Text>
+            </Pressable>
+          </View>
         </View>
-        <Text style={{ color: "#DBEAFE", marginTop: 8, fontSize: 13 }}>Seleccione una categoría para evaluar comparsas asignadas.</Text>
+        <Text style={{ color: "#DBEAFE", marginTop: 8, fontSize: 13 }}>
+          Seleccione una categoría para evaluar comparsas asignadas.
+        </Text>
+        <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
+          <View style={{ backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
+            <Text style={{ color: "white", fontSize: 12, fontWeight: "700" }}>Abiertas: {openCount}</Text>
+          </View>
+          <View style={{ backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
+            <Text style={{ color: "white", fontSize: 12, fontWeight: "700" }}>Cerradas: {closedCount}</Text>
+          </View>
+          {pendingVotes > 0 ? (
+            <View style={{ backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Text style={{ color: "white", fontSize: 12, fontWeight: "700" }}>Pendientes: {pendingVotes}</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       <View style={{ marginBottom: 12 }}>

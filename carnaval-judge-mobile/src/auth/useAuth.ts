@@ -2,6 +2,17 @@ import { http } from "@/src/api/http"
 import { useEffect, useState } from "react"
 import { clearToken, clearUser, getToken, getUser, setToken, setUser } from "./token"
 
+const STORAGE_TIMEOUT_MS = 2500
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  return Promise.race<T>([
+    promise,
+    new Promise<T>((resolve) => {
+      setTimeout(() => resolve(fallback), timeoutMs)
+    }),
+  ])
+}
+
 export function useAuth() {
   const [loading, setLoading] = useState(true)
   const [token, setTok] = useState<string | null>(null)
@@ -9,8 +20,11 @@ export function useAuth() {
 
   useEffect(() => {
     ;(async () => {
-      const t = await getToken()
-      const u = await getUser()
+      const [t, u] = await withTimeout(
+        Promise.all([getToken(), getUser()]),
+        STORAGE_TIMEOUT_MS,
+        [null, null] as [string | null, any]
+      )
       setTok(t)
       setUsr(u)
       setLoading(false)
@@ -26,20 +40,28 @@ export function useAuth() {
     const jwt = data.token || data.access_token || data.jwt
     if (!jwt) throw new Error("No vino token JWT en la respuesta")
 
-    await setToken(jwt)
-    await setUser(data.user || null)
-
+    const nextUser = data.user || null
     setTok(jwt)
-    setUsr(data.user || null)
+    setUsr(nextUser)
+
+    // No bloquear login si SecureStore se queda esperando en algunos dispositivos.
+    await withTimeout(
+      Promise.all([setToken(jwt), setUser(nextUser)]),
+      STORAGE_TIMEOUT_MS,
+      null
+    )
   }
 
   async function logout() {
     // si tu backend JWT tiene /logout, llámalo. Si no, solo limpia local.
     try { await http.post("/logout") } catch {}
-    await clearToken()
-    await clearUser()
     setTok(null)
     setUsr(null)
+    await withTimeout(
+      Promise.all([clearToken(), clearUser()]),
+      STORAGE_TIMEOUT_MS,
+      null
+    )
   }
 
   return { loading, token, user, isAuthed: !!token, login, logout }
