@@ -11,7 +11,7 @@ class JudgeAssignCategoriesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category_ids' => ['required','array','min:1'],
+            'category_ids' => ['required','array'],
             'category_ids.*' => ['integer','exists:categories,id'],
         ];
     }

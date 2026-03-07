@@ -14,7 +14,7 @@ class TroupeController extends Controller
     public function index()
     {
         return Troupe::query()
-            ->with('category:id,name,is_closed')
+            ->with('category:id,name,is_closed', 'province:id,name')
             ->orderBy('category_id')
             ->orderBy('parade_number')
             ->get();
@@ -31,7 +31,7 @@ class TroupeController extends Controller
 
         try {
             $troupe = Troupe::create($data);
-            return response()->json($troupe->load('category:id,name'), 201);
+            return response()->json($troupe->load('category:id,name', 'province:id,name'), 201);
         } catch (QueryException $e) {
             // unique (category_id, parade_number)
             return response()->json(['message' => 'Número de desfile duplicado en la categoría.'], 422);
@@ -40,7 +40,7 @@ class TroupeController extends Controller
 
     public function show(Troupe $troupe)
     {
-        return $troupe->load('category:id,name');
+        return $troupe->load('category:id,name', 'province:id,name');
     }
 
     public function update(TroupeUpdateRequest $request, Troupe $troupe)
@@ -60,7 +60,7 @@ class TroupeController extends Controller
 
         try {
             $troupe->update($data);
-            return $troupe->fresh()->load('category:id,name');
+            return $troupe->fresh()->load('category:id,name', 'province:id,name');
         } catch (QueryException $e) {
             return response()->json(['message' => 'Número de desfile duplicado en la categoría.'], 422);
         }

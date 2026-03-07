@@ -83,6 +83,38 @@ class CategoryClosureController extends Controller
         ]);
     }
 
+    public function openAll()
+    {
+        $closedCategories = Category::query()
+            ->where('is_closed', true)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        if ($closedCategories->isEmpty()) {
+            return response()->json([
+                'message' => 'No hay categorías cerradas para abrir.',
+                'opened_categories' => [],
+            ]);
+        }
+
+        DB::transaction(function () use ($closedCategories) {
+            foreach ($closedCategories as $category) {
+                $category->update([
+                    'is_closed' => false,
+                    'closed_at' => null,
+                    'closed_by' => null,
+                ]);
+            }
+        });
+
+        return response()->json([
+            'message' => 'Todas las categorías cerradas fueron abiertas.',
+            'opened_categories' => $closedCategories
+                ->map(fn (Category $c) => ['id' => (int) $c->id, 'name' => $c->name])
+                ->values(),
+        ]);
+    }
+
     public function ranking(Category $category)
     {
         return $this->_ranking($category);

@@ -6,8 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\JudgeAssignCategoriesRequest;
 use App\Http\Requests\Admin\JudgeStoreRequest;
 use App\Http\Requests\Admin\JudgeUpdateRequest;
+use App\Models\Criterion;
 use App\Models\JudgeAssignment;
+use App\Models\Troupe;
 use App\Models\User;
+use App\Models\Vote;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -91,18 +95,215 @@ class JudgeController extends Controller
             return response()->json(['message' => 'El usuario no es jurado.'], 422);
         }
 
-        $categoryIds = $request->validated()['category_ids'];
+        $categoryIds = collect($request->validated()['category_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
 
-        // Reemplaza asignaciones (simple y claro)
-        JudgeAssignment::where('user_id', $judge->id)->delete();
+        if (!empty($categoryIds)) {
+            $occupiedCounts = JudgeAssignment::query()
+                ->select('category_id', DB::raw('COUNT(*) as total'))
+                ->whereIn('category_id', $categoryIds)
+                ->where('user_id', '!=', $judge->id)
+                ->groupBy('category_id')
+                ->pluck('total', 'category_id');
 
-        foreach ($categoryIds as $catId) {
-            JudgeAssignment::create([
-                'user_id' => $judge->id,
-                'category_id' => $catId,
-            ]);
+            foreach ($categoryIds as $categoryId) {
+                if ((int) ($occupiedCounts[$categoryId] ?? 0) >= 3) {
+                    return response()->json([
+                        'message' => "La categoría {$categoryId} ya tiene 3 jurados asignados.",
+                    ], 422);
+                }
+            }
         }
 
+        // Reemplaza asignaciones (simple y claro)
+        DB::transaction(function () use ($judge, $categoryIds) {
+            JudgeAssignment::where('user_id', $judge->id)->delete();
+
+            foreach ($categoryIds as $catId) {
+                JudgeAssignment::create([
+                    'user_id' => $judge->id,
+                    'category_id' => $catId,
+                ]);
+            }
+        });
+
         return response()->json(['message' => 'OK']);
+    }
+
+    public function categories(User $judge)
+    {
+        if ($judge->role !== 'judge') {
+            return response()->json(['message' => 'El usuario no es jurado.'], 422);
+        }
+
+        $categoryIds = JudgeAssignment::query()
+            ->where('user_id', $judge->id)
+            ->pluck('category_id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
+        return response()->json([
+            'judge_id' => (int) $judge->id,
+            'category_ids' => $categoryIds,
+        ]);
+    }
+
+    public function resetVotes(User $judge)
+    {
+        if ($judge->role !== 'judge') {
+            return response()->json(['message' => 'El usuario no es jurado.'], 422);
+        }
+
+        $deleted = Vote::query()
+            ->where('judge_id', $judge->id)
+            ->delete();
+
+        return response()->json([
+            'message' => 'Votos del jurado reseteados correctamente.',
+            'judge_id' => $judge->id,
+            'votes_reset' => (int) $deleted,
+        ]);
+    }
+
+    public function resetAllVotes()
+    {
+        $deleted = Vote::query()->delete();
+
+        return response()->json([
+            'message' => 'Todos los votos fueron reseteados correctamente.',
+            'votes_reset' => (int) $deleted,
+        ]);
+    }
+
+    public function history(User $judge, Request $request)
+    {
+        if ($judge->role !== 'judge') {
+            return response()->json(['message' => 'El usuario no es jurado.'], 422);
+        }
+
+        $categoryId = (int) $request->query('category_id', 0);
+
+        $query = Vote::query()
+            ->select([
+                'votes.troupe_id',
+                'troupes.name as troupe_name',
+                'troupes.parade_number',
+                'troupes.category_id',
+                'categories.name as category_name',
+                'votes.criterion_id',
+                'criteria.name as criterion_name',
+                'votes.score',
+                'votes.updated_at',
+            ])
+            ->join('troupes', 'troupes.id', '=', 'votes.troupe_id')
+            ->leftJoin('categories', 'categories.id', '=', 'troupes.category_id')
+            ->join('criteria', 'criteria.id', '=', 'votes.criterion_id')
+            ->where('votes.judge_id', $judge->id);
+
+        if ($categoryId > 0) {
+            $query->where('troupes.category_id', $categoryId);
+        }
+
+        $rows = $query
+            ->orderByDesc('votes.updated_at')
+            ->get();
+
+        $history = $rows
+            ->groupBy('troupe_id')
+            ->map(function ($troupeVotes, $troupeId) {
+                $first = $troupeVotes->first();
+                return [
+                    'troupe_id' => (int) $troupeId,
+                    'troupe_name' => $first->troupe_name,
+                    'parade_number' => (int) $first->parade_number,
+                    'category_id' => (int) $first->category_id,
+                    'category_name' => $first->category_name,
+                    'updated_at' => (string) $troupeVotes->max('updated_at'),
+                    'total_score' => (int) $troupeVotes->sum('score'),
+                    'criteria' => $troupeVotes
+                        ->map(fn ($v) => [
+                            'criterion_id' => (int) $v->criterion_id,
+                            'criterion_name' => $v->criterion_name,
+                            'score' => (int) $v->score,
+                        ])
+                        ->values(),
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'judge' => $judge->only(['id', 'name', 'email', 'is_president']),
+            'history' => $history,
+        ]);
+    }
+
+    public function overrideVotes(User $judge, Request $request)
+    {
+        if ($judge->role !== 'judge') {
+            return response()->json(['message' => 'El usuario no es jurado.'], 422);
+        }
+
+        $data = $request->validate([
+            'troupe_id' => ['required', 'integer', 'exists:troupes,id'],
+            'scores' => ['required', 'array', 'min:1'],
+            'scores.*' => ['integer', 'min:1', 'max:10'],
+        ]);
+
+        $troupe = Troupe::query()->findOrFail((int) $data['troupe_id']);
+        $categoryId = (int) $troupe->category_id;
+
+        $criteriaIds = Criterion::query()
+            ->where('category_id', $categoryId)
+            ->pluck('id')
+            ->all();
+
+        if (empty($criteriaIds)) {
+            $criteriaIds = Criterion::query()
+                ->whereNull('category_id')
+                ->pluck('id')
+                ->all();
+        }
+
+        if (empty($criteriaIds)) {
+            return response()->json(['message' => 'La categoría no tiene criterios configurados.'], 422);
+        }
+
+        $sentCriterionIds = array_map('intval', array_keys($data['scores']));
+        sort($criteriaIds);
+        $sortedSent = $sentCriterionIds;
+        sort($sortedSent);
+        if ($sortedSent !== $criteriaIds) {
+            return response()->json([
+                'message' => 'Debes enviar puntuación para todos los criterios de la categoría.',
+                'required_criteria_ids' => $criteriaIds,
+                'sent_criteria_ids' => $sentCriterionIds,
+            ], 422);
+        }
+
+        DB::transaction(function () use ($judge, $troupe, $data) {
+            Vote::query()
+                ->where('judge_id', $judge->id)
+                ->where('troupe_id', $troupe->id)
+                ->delete();
+
+            foreach ($data['scores'] as $criterionId => $score) {
+                Vote::create([
+                    'judge_id' => (int) $judge->id,
+                    'troupe_id' => (int) $troupe->id,
+                    'criterion_id' => (int) $criterionId,
+                    'score' => (int) $score,
+                ]);
+            }
+        });
+
+        return response()->json([
+            'message' => 'Evaluación del jurado actualizada por administración.',
+            'judge_id' => (int) $judge->id,
+            'troupe_id' => (int) $troupe->id,
+            'total_score' => array_sum(array_map('intval', array_values($data['scores']))),
+        ]);
     }
 }

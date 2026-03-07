@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Troupe extends Model
 {
     protected $fillable = [
-        'name','parade_number','category_id','representative',
+        'name','parade_number','category_id','province_id','representative',
     ];
 
     public function category(): BelongsTo
@@ -20,5 +20,10 @@ class Troupe extends Model
     public function votes(): HasMany
     {
         return $this->hasMany(Vote::class);
+    }
+
+    public function province(): BelongsTo
+    {
+        return $this->belongsTo(Province::class);
     }
 }

@@ -14,6 +14,7 @@ class TroupeUpdateRequest extends FormRequest
             'name' => ['sometimes','string','max:160'],
             'representative' => ['nullable','string','max:160'],
             'category_id' => ['sometimes','integer','exists:categories,id'],
+            'province_id' => ['nullable','integer','exists:provinces,id'],
             'parade_number' => ['sometimes','integer','min:1'],
         ];
     }

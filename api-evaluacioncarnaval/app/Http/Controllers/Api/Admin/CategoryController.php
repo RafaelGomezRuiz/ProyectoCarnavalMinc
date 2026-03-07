@@ -15,18 +15,23 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        return Category::query()->orderBy('name')->get();
+        return Category::query()
+            ->with('province:id,name')
+            ->orderBy('name')
+            ->get();
     }
 
     public function store(CategoryStoreRequest $request)
     {
         $category = Category::create($request->validated());
-        return response()->json($category, 201);
+        return response()->json($category->load('province:id,name'), 201);
     }
 
     public function show(Category $category)
     {
-        return $category->loadCount('troupes', 'assignments');
+        return $category
+            ->load(['province:id,name'])
+            ->loadCount('troupes', 'assignments');
     }
 
     public function judges(Category $category)
@@ -109,7 +114,7 @@ class CategoryController extends Controller
         }
 
         $category->update($request->validated());
-        return $category;
+        return $category->fresh()->load('province:id,name');
     }
 
     public function destroy(Category $category)

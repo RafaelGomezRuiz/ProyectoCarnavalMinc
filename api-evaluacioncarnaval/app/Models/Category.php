@@ -10,6 +10,7 @@ class Category extends Model
 {
     protected $fillable = [
         'name','description',
+        'province_id',
         'is_closed','closed_at','closed_by',
         'allow_vote_edit',
     ];
@@ -28,6 +29,11 @@ class Category extends Model
     public function assignments(): HasMany
     {
         return $this->hasMany(JudgeAssignment::class);
+    }
+
+    public function province(): BelongsTo
+    {
+        return $this->belongsTo(Province::class);
     }
 
     public function closedByUser(): BelongsTo

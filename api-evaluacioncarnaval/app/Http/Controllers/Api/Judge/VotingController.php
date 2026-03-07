@@ -23,7 +23,7 @@ class VotingController extends Controller
 
         return Category::whereIn('id', $categoryIds)
             ->orderBy('name')
-            ->get(['id','name','is_closed','allow_vote_edit']);
+            ->get(['id','name','province_id','is_closed','allow_vote_edit']);
     }
 
     public function troupesByCategory(Category $category)
@@ -38,9 +38,11 @@ class VotingController extends Controller
             return response()->json(['message' => 'No estás asignado a esta categoría.'], 403);
         }
 
-        return Troupe::where('category_id', $category->id)
+        return Troupe::query()
+            ->with('province:id,name')
+            ->where('category_id', $category->id)
             ->orderBy('parade_number')
-            ->get(['id','name','parade_number','representative','category_id']);
+            ->get(['id','name','parade_number','representative','category_id','province_id']);
     }
 
     public function criteria()

@@ -70,12 +70,18 @@ Route::get('/health', function () {
             Route::post('/judges', [JudgeController::class, 'store']);
             Route::put('/judges/{judge}', [JudgeController::class, 'update']);
             Route::patch('/judges/{judge}', [JudgeController::class, 'update']);
+            Route::get('/judges/{judge}/categories', [JudgeController::class, 'categories']);
+            Route::get('/judges/{judge}/history', [JudgeController::class, 'history']);
+            Route::post('/judges/{judge}/votes/override', [JudgeController::class, 'overrideVotes']);
             Route::post('/judges/{judge}/set-president', [JudgeController::class, 'setPresident']);
             Route::post('/judges/clear-president', [JudgeController::class, 'clearPresident']);
             Route::post('/judges/{judge}/assign-categories', [JudgeController::class, 'assignCategories']);
+            Route::post('/judges/{judge}/reset-votes', [JudgeController::class, 'resetVotes']);
+            Route::post('/judges/reset-all-votes', [JudgeController::class, 'resetAllVotes']);
 
             Route::post('/categories/{category}/close', [CategoryClosureController::class, 'close']);
             Route::post('/categories/close-all', [CategoryClosureController::class, 'closeAll']);
+            Route::post('/categories/open-all', [CategoryClosureController::class, 'openAll']);
             Route::get('/categories/{category}/ranking', [CategoryClosureController::class, 'ranking']);
             Route::get('/categories/{category}/results', [CategoryClosureController::class, 'results']);
             Route::get('/results', [CategoryClosureController::class, 'resultsAll']);

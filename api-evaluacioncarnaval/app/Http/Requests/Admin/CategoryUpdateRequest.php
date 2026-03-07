@@ -16,6 +16,7 @@ class CategoryUpdateRequest extends FormRequest
         return [
             'name' => ['sometimes','string','max:120', Rule::unique('categories','name')->ignore($id)],
             'description' => ['nullable','string'],
+            'province_id' => ['nullable','integer','exists:provinces,id'],
             'allow_vote_edit' => ['sometimes','boolean'],
         ];
     }

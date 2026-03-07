@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
@@ -38,12 +39,26 @@ class UserSeeder extends Seeder
             'Manuel Guillén',
             'Maritza Reyes',
             'Mauricio Salomón',
+            'José Pérez',
         ];
 
         foreach ($judges as $index => $judgeName) {
             $judgeNumber = $index + 1;
+            $judgeEmail = $this->judgeEmailFromName($judgeName);
+
+            // Migra cuentas legacy judge1..judgeN al nuevo formato nombre.apellido@carnaval.test
+            User::query()
+                ->where('email', "judge{$judgeNumber}@carnaval.test")
+                ->where('role', User::ROL_JUDGE)
+                ->update([
+                    'name' => $judgeName,
+                    'email' => $judgeEmail,
+                    'password' => Hash::make('password'),
+                    'role' => User::ROL_JUDGE,
+                ]);
+
             User::updateOrCreate(
-                ['email' => "judge{$judgeNumber}@carnaval.test"],
+                ['email' => $judgeEmail],
                 [
                     'name' => $judgeName,
                     'password' => Hash::make('password'),
@@ -87,5 +102,23 @@ class UserSeeder extends Seeder
                 'role' => User::ROL_SUPERVISOR,
             ]
         );
+    }
+
+    private function judgeEmailFromName(string $fullName): string
+    {
+        $tokens = collect(preg_split('/\s+/', trim($fullName)) ?: [])
+            ->filter(fn ($x) => $x !== '')
+            ->values();
+
+        $firstName = (string) ($tokens->first() ?? 'jurado');
+        $lastName = (string) ($tokens->last() ?? 'carnaval');
+
+        $localPart = Str::of("{$firstName}.{$lastName}")
+            ->ascii()
+            ->lower()
+            ->replaceMatches('/[^a-z0-9\.]+/', '')
+            ->toString();
+
+        return "{$localPart}@carnaval.test";
     }
 }

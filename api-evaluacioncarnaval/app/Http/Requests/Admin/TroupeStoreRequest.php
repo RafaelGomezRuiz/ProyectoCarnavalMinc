@@ -14,6 +14,7 @@ class TroupeStoreRequest extends FormRequest
             'name' => ['required','string','max:160'],
             'representative' => ['nullable','string','max:160'],
             'category_id' => ['required','integer','exists:categories,id'],
+            'province_id' => ['nullable','integer','exists:provinces,id'],
             'parade_number' => ['required','integer','min:1'],
         ];
     }

@@ -13,6 +13,7 @@ class CategoryStoreRequest extends FormRequest
         return [
             'name' => ['required','string','max:120','unique:categories,name'],
             'description' => ['nullable','string'],
+            'province_id' => ['nullable','integer','exists:provinces,id'],
             'allow_vote_edit' => ['sometimes','boolean'],
         ];
     }
