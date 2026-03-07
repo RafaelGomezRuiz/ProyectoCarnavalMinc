@@ -4,6 +4,12 @@
       <h2 class="text-lg font-semibold">Categorías</h2>
       <div class="flex flex-wrap gap-2">
         <button class="px-3 py-2 rounded border" @click="creating=true">Nueva categoría</button>
+        <button class="px-3 py-2 rounded border border-red-300 text-red-700" @click="closeAll">
+          Cerrar todas
+        </button>
+        <button class="px-3 py-2 rounded border border-emerald-300 text-emerald-700" @click="openAll">
+          Abrir todas
+        </button>
         <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="st.fetchAll">Refrescar</button>
       </div>
     </div>
@@ -15,18 +21,21 @@
           <button class="px-3 py-2 rounded border" @click="creating=false">Cerrar</button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
           <label class="block md:col-span-1">
             <span class="mb-1 block text-sm font-medium text-slate-700">Nombre de la categoría</span>
             <input v-model="form.name" class="w-full border rounded-lg px-3 py-2" placeholder="Ej: Comparsa tradicional" />
           </label>
           <label class="block md:col-span-1">
+            <span class="mb-1 block text-sm font-medium text-slate-700">Provincia</span>
+            <select v-model.number="form.province_id" class="w-full border rounded-lg px-3 py-2">
+              <option :value="0">-- Sin provincia --</option>
+              <option v-for="p in provinces.items" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </label>
+          <label class="block md:col-span-1">
             <span class="mb-1 block text-sm font-medium text-slate-700">Descripción (opcional)</span>
             <input v-model="form.description" class="w-full border rounded-lg px-3 py-2" placeholder="Descripción o alcance de la categoría" />
-          </label>
-          <label class="flex items-center gap-2 text-sm md:mt-7">
-            <input type="checkbox" v-model="form.allow_vote_edit" />
-            Permitir editar votos (si ya envió)
           </label>
         </div>
         <div class="mt-4 flex justify-end gap-2">
@@ -45,20 +54,20 @@
         <thead class="bg-gray-100 text-left">
           <tr>
             <th class="p-3">Nombre</th>
+            <th class="p-3">Provincia</th>
             <th class="p-3">Estado</th>
-            <th class="p-3">Editar votos</th>
             <th class="p-3">Acciones</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="c in st.items" :key="c.id" class="border-t">
             <td class="p-3 font-medium">{{ c.name }}</td>
+            <td class="p-3">{{ c.province?.name || "-" }}</td>
             <td class="p-3">
               <span class="px-2 py-1 rounded text-xs" :class="c.is_closed ? 'bg-green-100 text-green-700':'bg-yellow-100 text-yellow-700'">
                 {{ c.is_closed ? "Cerrada" : "Abierta" }}
               </span>
             </td>
-            <td class="p-3">{{ c.allow_vote_edit ? "Sí" : "No" }}</td>
             <td class="p-3 flex flex-wrap gap-2">
               <button class="px-3 py-1.5 rounded border" @click="toggleEdit(c)">Editar</button>
               <button class="px-3 py-1.5 rounded border" @click="openAssignJudges(c)">Asignar jurados</button>
@@ -88,12 +97,15 @@
             <input v-model="editForm.name" class="w-full border rounded-lg px-3 py-2" placeholder="Ej: Comparsa tradicional" />
           </label>
           <label class="block">
+            <span class="mb-1 block text-sm font-medium text-slate-700">Provincia</span>
+            <select v-model.number="editForm.province_id" class="w-full border rounded-lg px-3 py-2">
+              <option :value="0">-- Sin provincia --</option>
+              <option v-for="p in provinces.items" :key="`edit-province-${p.id}`" :value="p.id">{{ p.name }}</option>
+            </select>
+          </label>
+          <label class="block">
             <span class="mb-1 block text-sm font-medium text-slate-700">Descripción</span>
             <input v-model="editForm.description" class="w-full border rounded-lg px-3 py-2" placeholder="Descripción o alcance de la categoría" />
-          </label>
-          <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" v-model="editForm.allow_vote_edit" />
-            Permitir editar votos (si ya fueron enviados)
           </label>
         </div>
         <div class="mt-4 flex justify-end gap-2">
@@ -187,17 +199,19 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue"
 import { useCategoriesStore } from "@/stores/categories"
+import { useProvincesStore } from "@/stores/provinces"
 
 const st = useCategoriesStore()
+const provinces = useProvincesStore()
 
-const form = reactive({ name: "", description: "", allow_vote_edit: false })
+const form = reactive({ name: "", description: "", province_id: 0 })
 const err = ref("")
 const creating = ref(false)
 
 const editing = ref(false)
 const editErr = ref("")
 const editId = ref<number | null>(null)
-const editForm = reactive({ name: "", description: "", allow_vote_edit: false })
+const editForm = reactive({ name: "", description: "", province_id: 0 })
 
 const rankingModal = ref(false)
 const rankingTitle = ref("")
@@ -209,13 +223,15 @@ const assignCategoryTitle = ref("")
 const assignCandidates = ref<any[]>([])
 const selectedJudgeIds = ref<number[]>([])
 
-onMounted(() => st.fetchAll())
+onMounted(async () => {
+  await Promise.all([st.fetchAll(), provinces.fetchAll()])
+})
 
 async function create() {
   err.value = ""
   try {
-    await st.create({ ...form })
-    form.name = ""; form.description = ""; form.allow_vote_edit = false
+    await st.create({ ...form, province_id: form.province_id || null })
+    form.name = ""; form.description = ""; form.province_id = 0
     creating.value = false
   } catch (e: any) {
     err.value = e?.response?.data?.message || "Error guardando"
@@ -227,14 +243,14 @@ function toggleEdit(c: any) {
   editId.value = c.id
   editForm.name = c.name
   editForm.description = c.description || ""
-  editForm.allow_vote_edit = !!c.allow_vote_edit
+  editForm.province_id = Number(c.province_id || 0)
   editing.value = true
 }
 
 async function saveEdit() {
   editErr.value = ""
   try {
-    await st.update(editId.value!, { ...editForm })
+    await st.update(editId.value!, { ...editForm, province_id: editForm.province_id || null })
     editing.value = false
   } catch (e: any) {
     editErr.value = e?.response?.data?.message || "Error actualizando"
@@ -265,6 +281,32 @@ async function showRanking(c: any) {
     rankingModal.value = true
   } catch (e: any) {
     alert(e?.response?.data?.message || "No se pudo cargar ranking")
+  }
+}
+
+async function closeAll() {
+  if (!confirm("¿Cerrar todas las categorías abiertas? Esto bloqueará cualquier edición en la app móvil.")) return
+  try {
+    const res = await st.closeAllCategories()
+    const total = res?.closed_categories?.length || 0
+    alert(`Categorías cerradas: ${total}`)
+  } catch (e: any) {
+    const detailList = (e?.response?.data?.errors || [])
+      .map((x: any) => `- ${x.category_name}: ${x.message}`)
+      .join("\n")
+    const msg = e?.response?.data?.message || "No se pudieron cerrar todas las categorías."
+    alert(detailList ? `${msg}\n\n${detailList}` : msg)
+  }
+}
+
+async function openAll() {
+  if (!confirm("¿Abrir todas las categorías cerradas? Esto habilitará edición y votación nuevamente.")) return
+  try {
+    const res = await st.openAllCategories()
+    const total = res?.opened_categories?.length || 0
+    alert(`Categorías abiertas: ${total}`)
+  } catch (e: any) {
+    alert(e?.response?.data?.message || "No se pudieron abrir todas las categorías.")
   }
 }
 

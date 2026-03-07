@@ -7,7 +7,9 @@ export type Troupe = {
   parade_number: number
   representative?: string | null
   category_id: number
+  province_id?: number | null
   category?: { id: number; name: string; is_closed: boolean }
+  province?: { id: number; name: string } | null
 }
 
 export const useTroupesStore = defineStore("troupes", {
@@ -29,11 +31,11 @@ export const useTroupesStore = defineStore("troupes", {
         this.loading = false
       }
     },
-    async create(payload: { name: string; parade_number: number; category_id: number; representative?: string }) {
+    async create(payload: { name: string; parade_number: number; category_id: number; province_id?: number | null; representative?: string }) {
       const { data } = await http.post("/admin/troupes", payload)
       this.items.unshift(data)
     },
-    async update(id: number, payload: Partial<{ name: string; parade_number: number; category_id: number; representative: string }>) {
+    async update(id: number, payload: Partial<{ name: string; parade_number: number; category_id: number; province_id: number | null; representative: string }>) {
       const { data } = await http.put(`/admin/troupes/${id}`, payload)
       this.items = this.items.map((t) => (t.id === id ? data : t))
     },

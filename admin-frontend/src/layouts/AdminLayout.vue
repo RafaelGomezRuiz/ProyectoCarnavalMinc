@@ -87,6 +87,7 @@ const adminLinks = [
   { label: "Dashboard", to: "/admin" },
   { label: "Categorías", to: "/admin/categories" },
   { label: "Comparsas", to: "/admin/troupes" },
+  { label: "Provincias", to: "/admin/provinces" },
   { label: "Criterios", to: "/admin/criteria" },
   { label: "Jurados", to: "/admin/judges" },
   { label: "Resultados", to: "/admin/results" },

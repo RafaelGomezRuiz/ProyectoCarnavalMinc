@@ -25,31 +25,29 @@
             class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm disabled:opacity-50"
             @click="reload"
           >
-            Ver reporte
+            Cargar datos
           </button>
+        </div>
+      </div>
 
+      <div class="mt-4">
+        <p class="mb-2 text-xs uppercase tracking-[0.14em] text-slate-500">Botones de categoría</p>
+        <div class="flex flex-wrap gap-2">
           <button
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
-            :disabled="!ranking.length"
-            @click="exportPDF"
+            class="rounded-full border px-3 py-1.5 text-xs font-medium transition"
+            :class="categoryId === 0 ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'"
+            @click="selectCategory(0)"
           >
-            Exportar PDF
+            Todas
           </button>
-
           <button
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
-            :disabled="!ranking.length"
-            @click="exportWinnersListPDF"
+            v-for="c in categories.items"
+            :key="`chip-${c.id}`"
+            class="rounded-full border px-3 py-1.5 text-xs font-medium transition"
+            :class="categoryId === c.id ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'"
+            @click="selectCategory(c.id)"
           >
-            Lista de ganadores
-          </button>
-
-          <button
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
-            :disabled="categoryId === 0"
-            @click="exportCategoryWinnersPDF"
-          >
-            Reporte por categoría
+            {{ c.name }}
           </button>
         </div>
       </div>
@@ -72,6 +70,48 @@
     <div v-if="st.error" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ st.error }}</div>
 
     <template v-if="ranking.length">
+      <section class="panel-surface p-5">
+        <h3 class="text-sm font-semibold text-slate-900">Acciones de reportes</h3>
+        <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div class="rounded-xl border border-slate-200 bg-white p-3">
+            <p class="text-sm font-medium text-slate-900">Ranking consolidado</p>
+            <div class="mt-2 flex gap-2">
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="showRankingReport = !showRankingReport">
+                {{ showRankingReport ? "Ocultar" : "Ver" }}
+              </button>
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportRankingPDF">Descargar</button>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-3">
+            <p class="text-sm font-medium text-slate-900">Listado de ganadores</p>
+            <div class="mt-2 flex gap-2">
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="showWinnersReport = !showWinnersReport">
+                {{ showWinnersReport ? "Ocultar" : "Ver" }}
+              </button>
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportWinnersListPDF">Descargar</button>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-3">
+            <p class="text-sm font-medium text-slate-900">Categoría y jurado</p>
+            <div class="mt-2 flex gap-2">
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="showJudgeMatrixReport = !showJudgeMatrixReport">
+                {{ showJudgeMatrixReport ? "Ocultar" : "Ver" }}
+              </button>
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportJudgeMatrixPDF">Descargar</button>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-3">
+            <p class="text-sm font-medium text-slate-900">Detalle por jurado</p>
+            <div class="mt-2 flex gap-2">
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="showPerJudgeReport = !showPerJudgeReport">
+                {{ showPerJudgeReport ? "Ocultar" : "Ver" }}
+              </button>
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportPerJudgePDF">Descargar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="panel-surface p-4">
           <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Comparsas rankeadas</p>
@@ -91,7 +131,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      <div v-if="showRankingReport" class="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <section class="panel-surface p-5 xl:col-span-5">
           <div class="flex items-center justify-between">
             <div>
@@ -145,7 +185,7 @@
             <button
               class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
               :disabled="!ranking.length"
-              @click="exportRankingCSV"
+              @click="exportRankingPDF"
             >
               Descargar ranking
             </button>
@@ -188,7 +228,7 @@
         </section>
       </div>
 
-      <section class="panel-surface p-5">
+      <section v-if="showRankingReport" class="panel-surface p-5">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Visualización ejecutiva</p>
@@ -199,7 +239,7 @@
 
         <div class="mt-4 overflow-x-auto">
           <div class="min-w-[760px] rounded-2xl border border-slate-200 bg-white p-4">
-            <svg :viewBox="`0 0 ${chart.width} ${chart.height}`" class="h-[360px] w-full">
+            <svg :viewBox="`0 0 ${chart.width} ${chart.height}`" class="h-[280px] w-full">
               <defs>
                 <linearGradient id="scoreBar" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stop-color="#1d4ed8" />
@@ -318,50 +358,102 @@
         </div>
       </section>
 
-      <section class="panel-surface p-5">
+      <section v-if="showWinnersReport" class="panel-surface p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h3 class="font-semibold text-slate-900">Listado de ganadores</h3>
+            <p class="text-sm text-slate-600">Vista por categoría con 1er, 2do y 3er lugar.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
+              :disabled="!ranking.length"
+              @click="exportWinnersListPDF"
+            >
+              Descargar listado
+            </button>
+            <button
+              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
+              :disabled="categoryId === 0"
+              @click="exportCategoryWinnersPDF"
+            >
+              Descargar categoría
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-4 overflow-auto">
+          <table class="min-w-[760px] w-full text-sm">
+            <thead class="bg-slate-100/80 text-left text-slate-700">
+              <tr>
+                <th class="p-2.5">Categoría</th>
+                <th class="p-2.5">1er lugar</th>
+                <th class="p-2.5">2do lugar</th>
+                <th class="p-2.5">3er lugar</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in winnersPreviewRows" :key="`win-${row.category_name}`" class="border-t border-slate-100">
+                <td class="p-2.5 font-medium text-slate-900">{{ row.category_name }}</td>
+                <td class="p-2.5 text-slate-700">{{ row.first }}</td>
+                <td class="p-2.5 text-slate-700">{{ row.second }}</td>
+                <td class="p-2.5 text-slate-700">{{ row.third }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section v-if="showJudgeMatrixReport" class="panel-surface p-5">
         <div class="flex items-center justify-between gap-3">
           <div>
             <h3 class="font-semibold text-slate-900">Reporte por categoría y jurado</h3>
-            <p class="text-sm text-slate-600">Acumulado de puntos por jurado en cada categoría.</p>
+            <p class="text-sm text-slate-600">NUMERO, COMPARSA, columnas por jurado y total.</p>
           </div>
           <button
             class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
             :disabled="!judgeMatrixRows.length"
-            @click="exportJudgeMatrixCSV"
+            @click="exportJudgeMatrixPDF"
           >
             Descargar reporte
           </button>
         </div>
 
         <div class="mt-4 overflow-auto">
-          <table class="min-w-[680px] w-full text-sm">
+          <table class="min-w-[980px] w-full text-sm">
             <thead class="bg-slate-100/80 text-left text-slate-700">
               <tr>
-                <th class="p-2.5">Categoría</th>
-                <th class="p-2.5">Jurado</th>
-                <th class="p-2.5">Comparsas</th>
-                <th class="p-2.5 text-right">Total</th>
+                <th v-if="categoryId === 0" class="p-2.5">Categoría</th>
+                <th class="p-2.5">NUMERO</th>
+                <th class="p-2.5">COMPARSA</th>
+                <th v-for="j in judgeMatrixHeader" :key="`head-${j}`" class="p-2.5">{{ j }}</th>
+                <th class="p-2.5 text-right">TOTAL</th>
               </tr>
             </thead>
             <tbody>
-              <template v-for="group in judgeCategoryGroups" :key="group.category_name">
-                <tr v-for="row in group.rows" :key="`${group.category_name}-${row.judge_id}`" class="border-t border-slate-100">
-                  <td class="p-2.5 text-slate-900">{{ group.category_name }}</td>
-                  <td class="p-2.5 text-slate-900">{{ row.judge_name }}</td>
-                  <td class="p-2.5 text-slate-700">{{ row.troupe_names }}</td>
-                  <td class="p-2.5 text-right font-semibold text-slate-900">{{ row.total }}</td>
-                </tr>
-                <tr class="border-t border-slate-200 bg-slate-50/70">
-                  <td class="p-2.5 font-semibold text-slate-900" colspan="3">Subtotal {{ group.category_name }}</td>
-                  <td class="p-2.5 text-right font-bold text-slate-900">{{ group.subtotal }}</td>
-                </tr>
-              </template>
+              <tr
+                v-for="row in judgeMatrixRows"
+                :key="`mx-${row.category_name}-${row.parade_number}-${row.troupe_name}`"
+                class="border-t border-slate-100"
+              >
+                <td v-if="categoryId === 0" class="p-2.5 text-slate-900">{{ row.category_name || "-" }}</td>
+                <td class="p-2.5 text-slate-900">{{ row.parade_number }}</td>
+                <td class="p-2.5 font-medium text-slate-900">{{ row.troupe_name }}</td>
+                <td
+                  v-for="j in row.judge_scores"
+                  :key="`mx-${row.troupe_name}-${j.judge_name}`"
+                  class="p-2.5 text-slate-700"
+                >
+                  {{ j.score }}
+                </td>
+                <td class="p-2.5 text-right font-semibold text-slate-900">{{ row.total_score }}</td>
+              </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section class="panel-surface p-5">
+      <section v-if="showPerJudgeReport" class="panel-surface p-5">
         <div class="flex items-center justify-between gap-3">
           <div>
             <h3 class="font-semibold text-slate-900">Detalle por jurado</h3>
@@ -371,7 +463,7 @@
             <button
               class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
               :disabled="!perJudge.length"
-              @click="exportPerJudgeCSV"
+              @click="exportPerJudgePDF"
             >
               Descargar detalle
             </button>
@@ -452,6 +544,11 @@ const st = useResultsStore()
 
 const categoryId = ref<number>(0)
 const expandedJudgeIds = ref<number[]>([])
+const showRankingReport = ref(true)
+const showWinnersReport = ref(true)
+const showJudgeMatrixReport = ref(true)
+const showPerJudgeReport = ref(true)
+const chartTopLimit = ref(8)
 
 onMounted(async () => {
   await categories.fetchAll()
@@ -476,84 +573,18 @@ const summary = computed(() => {
   }
 })
 
-const judgeCategoryRows = computed(() => {
-  const acc = new Map<
-    string,
-    { category_name: string; judge_id: number; judge_name: string; total: number; troupe_names: string[] }
-  >()
-
-  perJudge.value.forEach((j: any) => {
-    const judgeId = Number(j.judge_id)
-    const judgeName = String(j.judge_name || `Jurado ${judgeId}`)
-    ;(j.rows || []).forEach((row: any) => {
-      const categoryName = String(row.category_name || "Sin categoría")
-      const key = `${categoryName}__${judgeId}`
-      const current = acc.get(key)
-      const add = Number(row.total || 0)
-      const troupeName = String(row.troupe_name || "-")
-      if (current) {
-        current.total += add
-        if (!current.troupe_names.includes(troupeName)) current.troupe_names.push(troupeName)
-      } else {
-        acc.set(key, {
-          category_name: categoryName,
-          judge_id: judgeId,
-          judge_name: judgeName,
-          total: add,
-          troupe_names: troupeName ? [troupeName] : [],
-        })
-      }
-    })
-  })
-
-  return Array.from(acc.values())
-    .map((row) => ({
-      ...row,
-      troupe_names: row.troupe_names.slice().sort((a, b) => a.localeCompare(b)).join(", "),
-    }))
-    .sort((a, b) => {
-      const byCategory = a.category_name.localeCompare(b.category_name)
-      if (byCategory !== 0) return byCategory
-      return a.judge_name.localeCompare(b.judge_name)
-    })
-})
-
-const judgeCategoryGroups = computed(() => {
-  const groups = new Map<
-    string,
-    { category_name: string; rows: { judge_id: number; judge_name: string; troupe_names: string; total: number }[]; subtotal: number }
-  >()
-
-  judgeCategoryRows.value.forEach((row) => {
-    const key = row.category_name
-    if (!groups.has(key)) {
-      groups.set(key, {
-        category_name: row.category_name,
-        rows: [],
-        subtotal: 0,
-      })
-    }
-    const g = groups.get(key)!
-    g.rows.push({
-      judge_id: row.judge_id,
-      judge_name: row.judge_name,
-      troupe_names: row.troupe_names,
-      total: row.total,
-    })
-    g.subtotal += Number(row.total || 0)
-  })
-
-  return Array.from(groups.values()).sort((a, b) => a.category_name.localeCompare(b.category_name))
-})
-
-const judgeMatrixRows = computed(() => {
-  const judgeColumns = perJudge.value
+const judgeColumns = computed(() =>
+  perJudge.value
     .map((j: any) => ({
       judge_id: Number(j.judge_id),
       judge_name: String(j.judge_name || `Jurado ${j.judge_id}`),
     }))
     .sort((a, b) => a.judge_name.localeCompare(b.judge_name))
+)
 
+const judgeMatrixHeader = computed(() => judgeColumns.value.map((j) => j.judge_name))
+
+const judgeMatrixRows = computed(() => {
   const scoreMap = new Map<string, number>()
   perJudge.value.forEach((judge: any) => {
     const judgeId = Number(judge.judge_id)
@@ -568,11 +599,34 @@ const judgeMatrixRows = computed(() => {
     parade_number: row.parade_number ?? "",
     troupe_name: String(row.troupe_name || "-"),
     total_score: Number(row.total_score || 0),
-    judge_scores: judgeColumns.map((judge) => ({
-      judge_name: judge.judge_name,
-      score: Number(scoreMap.get(`${Number(row.troupe_id)}__${judge.judge_id}`) || 0),
-    })),
-  }))
+      judge_scores: judgeColumns.value.map((judge) => ({
+        judge_name: judge.judge_name,
+        score: Number(scoreMap.get(`${Number(row.troupe_id)}__${judge.judge_id}`) || 0),
+      })),
+    }))
+})
+
+const winnersPreviewRows = computed(() => {
+  const grouped = new Map<string, any[]>()
+  ranking.value.forEach((r: any) => {
+    const categoryName = String(r.category_name || "Sin categoría")
+    if (!grouped.has(categoryName)) grouped.set(categoryName, [])
+    grouped.get(categoryName)!.push(r)
+  })
+
+  return Array.from(grouped.entries())
+    .map(([category_name, rows]) => {
+      const ordered = rows
+        .slice()
+        .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
+      return {
+        category_name,
+        first: ordered[0] ? `#${ordered[0].parade_number} ${ordered[0].troupe_name}` : "-",
+        second: ordered[1] ? `#${ordered[1].parade_number} ${ordered[1].troupe_name}` : "-",
+        third: ordered[2] ? `#${ordered[2].parade_number} ${ordered[2].troupe_name}` : "-",
+      }
+    })
+    .sort((a, b) => a.category_name.localeCompare(b.category_name))
 })
 
 const maxScore = computed(() => {
@@ -592,7 +646,7 @@ const podiumSlots = computed(() => {
 })
 
 const topBars = computed(() => ranking.value.slice(0, 8))
-const chartRows = computed(() => ranking.value.slice(0, 10))
+const chartRows = computed(() => ranking.value.slice(0, chartTopLimit.value))
 
 const allExpanded = computed(() => {
   if (!perJudge.value.length) return false
@@ -682,6 +736,11 @@ function toggleJudge(judgeId: number) {
 
 function toggleAllJudges() {
   expandedJudgeIds.value = allExpanded.value ? [] : perJudge.value.map((j) => j.judge_id)
+}
+
+async function selectCategory(id: number) {
+  categoryId.value = id
+  await reload()
 }
 
 async function reload() {
@@ -1051,102 +1110,116 @@ async function exportCategoryWinnersPDF() {
   doc.save(`reporte_categoria_${categoryId.value}_ganadores.pdf`)
 }
 
-function exportRankingCSV() {
+function exportRankingPDF() {
   if (!ranking.value.length) return
-  const header = ["Lugar", "Numero", "Comparsa", "Categoria", "Total", "Jurados"]
-  const lines = [header.map(escapeCsv).join(",")]
+  const doc = new jsPDF({ unit: "pt", format: "a4" })
+  const generatedAt = new Date().toLocaleString()
+  doc.setFontSize(14)
+  doc.text("Ranking consolidado", 40, 40)
+  doc.setFontSize(10)
+  doc.text(`Generado: ${generatedAt}`, 40, 58)
+  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, 40, 72)
 
-  ranking.value.forEach((r: any, idx: number) => {
-    lines.push(
-      [
-        String(idx + 1),
-        String(r.parade_number ?? ""),
-        String(r.troupe_name ?? ""),
-        String(r.category_name ?? ""),
-        String(r.total_score ?? 0),
-        String(r.judges_total ?? 0),
-      ]
-        .map(escapeCsv)
-        .join(",")
-    )
+  const body = ranking.value.map((r: any, idx: number) => [
+    String(idx + 1),
+    String(r.parade_number ?? ""),
+    String(r.troupe_name ?? "-"),
+    String(r.category_name ?? "-"),
+    String(r.total_score ?? 0),
+    String(r.judges_total ?? 0),
+  ])
+
+  autoTable(doc, {
+    startY: 88,
+    head: [["Lugar", "NUMERO", "COMPARSA", "CATEGORIA", "TOTAL", "JURADOS"]],
+    body,
+    styles: { fontSize: 9, cellPadding: 4 },
+    headStyles: { fillColor: [30, 41, 59] },
+    margin: { left: 40, right: 40 },
   })
 
   const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
-  downloadCSV(`ranking_${suffix}.csv`, lines)
+  doc.save(`ranking_${suffix}.pdf`)
 }
 
-function exportJudgeMatrixCSV() {
+function exportJudgeMatrixPDF() {
   if (!judgeMatrixRows.value.length) return
-
+  const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" })
+  const generatedAt = new Date().toLocaleString()
   const judgeNames = judgeMatrixRows.value[0]?.judge_scores.map((j) => j.judge_name) || []
-  const header = [
-    ...(categoryId.value === 0 ? ["Categoria"] : []),
-    "Numero",
-    "Comparsa",
+
+  doc.setFontSize(14)
+  doc.text("Reporte por categoria y jurado", 40, 40)
+  doc.setFontSize(10)
+  doc.text(`Generado: ${generatedAt}`, 40, 58)
+  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, 40, 72)
+
+  const head = [
+    ...(categoryId.value === 0 ? ["CATEGORIA"] : []),
+    "NUMERO",
+    "COMPARSA",
     ...judgeNames,
     "TOTAL",
   ]
+  const body = judgeMatrixRows.value.map((row) => [
+    ...(categoryId.value === 0 ? [String(row.category_name || "-")] : []),
+    String(row.parade_number ?? ""),
+    String(row.troupe_name || "-"),
+    ...row.judge_scores.map((j) => String(j.score ?? 0)),
+    String(row.total_score ?? 0),
+  ])
 
-  const lines = [header.map(escapeCsv).join(",")]
-
-  judgeMatrixRows.value.forEach((row) => {
-    const values = [
-      ...(categoryId.value === 0 ? [row.category_name || "-"] : []),
-      String(row.parade_number ?? ""),
-      row.troupe_name,
-      ...row.judge_scores.map((j) => String(j.score)),
-      String(row.total_score),
-    ]
-    lines.push(values.map(escapeCsv).join(","))
+  autoTable(doc, {
+    startY: 88,
+    head: [head],
+    body,
+    styles: { fontSize: 8, cellPadding: 4 },
+    headStyles: { fillColor: [30, 41, 59] },
+    margin: { left: 40, right: 40 },
   })
 
   const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
-  downloadCSV(`reporte_categoria_jurado_${suffix}.csv`, lines)
+  doc.save(`reporte_categoria_jurado_${suffix}.pdf`)
 }
 
-function exportPerJudgeCSV() {
+function exportPerJudgePDF() {
   if (!perJudge.value.length) return
-  const header = ["Jurado", "Categoria", "Numero", "Comparsa", "Total", "Detalle criterios"]
-  const lines = [header.map(escapeCsv).join(",")]
+  const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" })
+  const generatedAt = new Date().toLocaleString()
+  doc.setFontSize(14)
+  doc.text("Detalle por jurado", 40, 40)
+  doc.setFontSize(10)
+  doc.text(`Generado: ${generatedAt}`, 40, 58)
+  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, 40, 72)
 
+  const body: string[][] = []
   perJudge.value.forEach((judge: any) => {
     const judgeName = String(judge.judge_name || `Jurado ${judge.judge_id}`)
     ;(judge.rows || []).forEach((row: any) => {
       const detail = (row.by_criterion || [])
         .map((c: any) => `${c.criterion_name}: ${c.score}`)
         .join(" | ")
-      lines.push(
-        [
-          judgeName,
-          String(row.category_name || ""),
-          String(row.parade_number ?? ""),
-          String(row.troupe_name || "-"),
-          String(row.total || 0),
-          detail,
-        ]
-          .map(escapeCsv)
-          .join(",")
-      )
+      body.push([
+        judgeName,
+        String(row.category_name || "-"),
+        String(row.parade_number ?? ""),
+        String(row.troupe_name || "-"),
+        String(row.total ?? 0),
+        detail,
+      ])
     })
   })
 
+  autoTable(doc, {
+    startY: 88,
+    head: [["JURADO", "CATEGORIA", "NUMERO", "COMPARSA", "TOTAL", "DETALLE"]],
+    body,
+    styles: { fontSize: 8, cellPadding: 4 },
+    headStyles: { fillColor: [30, 41, 59] },
+    margin: { left: 40, right: 40 },
+  })
+
   const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
-  downloadCSV(`detalle_jurados_${suffix}.csv`, lines)
-}
-
-function escapeCsv(value: string) {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`
-}
-
-function downloadCSV(fileName: string, lines: string[]) {
-  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = fileName
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  doc.save(`detalle_jurados_${suffix}.pdf`)
 }
 </script>

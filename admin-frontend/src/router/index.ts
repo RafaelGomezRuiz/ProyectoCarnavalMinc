@@ -7,6 +7,7 @@ import AdminLayout from "@/layouts/AdminLayout.vue"
 import DashboardPage from "@/pages/admin/DashboardPage.vue"
 import CategoriesPage from "@/pages/admin/CategoriesPage.vue"
 import TroupesPage from "@/pages/admin/TroupesPage.vue"
+import ProvincesPage from "@/pages/admin/ProvincesPage.vue"
 import CriteriaPage from "@/pages/admin/CriteriaPage.vue"
 import JudgesPage from "@/pages/admin/JudgesPage.vue"
 import TimerPage from "@/pages/admin/TimerPage.vue"
@@ -29,6 +30,7 @@ const router = createRouter({
         { path: "", component: DashboardPage },
         { path: "categories", component: CategoriesPage },
         { path: "troupes", component: TroupesPage },
+        { path: "provinces", component: ProvincesPage },
         { path: "criteria", component: CriteriaPage },
         { path: "judges", component: JudgesPage },
         { path: "results", component: ResultsPage },

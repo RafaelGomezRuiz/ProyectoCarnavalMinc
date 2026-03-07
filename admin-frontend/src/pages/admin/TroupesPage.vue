@@ -15,6 +15,10 @@
             {{ c.name }} {{ c.is_closed ? "(cerrada)" : "" }}
           </option>
         </select>
+        <select v-model.number="form.province_id" class="border rounded-lg px-3 py-2">
+          <option :value="0">-- Provincia --</option>
+          <option v-for="p in provinces.items" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
 
         <input v-model="form.name" class="border rounded-lg px-3 py-2" placeholder="Nombre comparsa" />
         <input v-model.number="form.parade_number" class="border rounded-lg px-3 py-2" type="number" min="1" placeholder="# desfile" />
@@ -44,6 +48,7 @@
             <th class="p-3">Categoría</th>
             <th class="p-3">#</th>
             <th class="p-3">Comparsa</th>
+            <th class="p-3">Provincia</th>
             <th class="p-3">Representante</th>
             <th class="p-3">Acciones</th>
           </tr>
@@ -53,6 +58,7 @@
             <td class="p-3">{{ t.category?.name || t.category_id }}</td>
             <td class="p-3">{{ t.parade_number }}</td>
             <td class="p-3 font-medium">{{ t.name }}</td>
+            <td class="p-3">{{ t.province?.name || "-" }}</td>
             <td class="p-3">{{ t.representative || "-" }}</td>
             <td class="p-3 flex flex-wrap gap-2">
               <button class="px-3 py-1.5 rounded border" @click="openEdit(t)">Editar</button>
@@ -60,7 +66,7 @@
             </td>
           </tr>
           <tr v-if="!troupes.loading && filtered.length === 0">
-            <td class="p-3 text-gray-600" colspan="5">Sin comparsas.</td>
+            <td class="p-3 text-gray-600" colspan="6">Sin comparsas.</td>
           </tr>
         </tbody>
       </table>
@@ -76,6 +82,10 @@
             <option v-for="c in categories.items" :key="c.id" :value="c.id">
               {{ c.name }} {{ c.is_closed ? "(cerrada)" : "" }}
             </option>
+          </select>
+          <select v-model.number="editForm.province_id" class="border rounded-lg px-3 py-2">
+            <option :value="0">-- Provincia --</option>
+            <option v-for="p in provinces.items" :key="`edit-troupe-province-${p.id}`" :value="p.id">{{ p.name }}</option>
           </select>
           <input v-model.number="editForm.parade_number" class="border rounded-lg px-3 py-2" type="number" min="1" />
           <input v-model="editForm.name" class="border rounded-lg px-3 py-2 md:col-span-2" />
@@ -96,11 +106,13 @@
 import { computed, onMounted, reactive, ref } from "vue"
 import { useCategoriesStore } from "@/stores/categories"
 import { useTroupesStore, type Troupe } from "@/stores/troupes"
+import { useProvincesStore } from "@/stores/provinces"
 
 const categories = useCategoriesStore()
 const troupes = useTroupesStore()
+const provinces = useProvincesStore()
 
-const form = reactive({ category_id: 0, name: "", parade_number: 1, representative: "" })
+const form = reactive({ category_id: 0, province_id: 0, name: "", parade_number: 1, representative: "" })
 const err = ref("")
 
 const filterCategoryId = ref(0)
@@ -109,13 +121,12 @@ const q = ref("")
 const editing = ref(false)
 const editErr = ref("")
 const editId = ref<number | null>(null)
-const editForm = reactive({ category_id: 0, name: "", parade_number: 1, representative: "" })
+const editForm = reactive({ category_id: 0, province_id: 0, name: "", parade_number: 1, representative: "" })
 
 onMounted(loadAll)
 
 async function loadAll() {
-  await categories.fetchAll()
-  await troupes.fetchAll()
+  await Promise.all([categories.fetchAll(), provinces.fetchAll(), troupes.fetchAll()])
 }
 
 const filtered = computed(() => {
@@ -126,7 +137,8 @@ const filtered = computed(() => {
     return (
       t.name.toLowerCase().includes(s) ||
       String(t.parade_number).includes(s) ||
-      (t.category?.name || "").toLowerCase().includes(s)
+      (t.category?.name || "").toLowerCase().includes(s) ||
+      (t.province?.name || "").toLowerCase().includes(s)
     )
   })
 })
@@ -137,11 +149,12 @@ async function create() {
     if (!form.category_id) throw new Error("Selecciona categoría")
     await troupes.create({
       category_id: form.category_id,
+      province_id: form.province_id || null,
       name: form.name.trim(),
       parade_number: Number(form.parade_number),
       representative: form.representative?.trim() || "",
     })
-    form.name = ""; form.representative = ""; form.parade_number = 1; form.category_id = 0
+    form.name = ""; form.representative = ""; form.parade_number = 1; form.category_id = 0; form.province_id = 0
   } catch (e: any) {
     err.value = e?.response?.data?.message || e?.message || "Error"
   }
@@ -151,6 +164,7 @@ function openEdit(t: Troupe) {
   editErr.value = ""
   editId.value = t.id
   editForm.category_id = t.category_id
+  editForm.province_id = Number(t.province_id || 0)
   editForm.name = t.name
   editForm.parade_number = t.parade_number
   editForm.representative = t.representative || ""
@@ -162,6 +176,7 @@ async function saveEdit() {
   try {
     await troupes.update(editId.value!, {
       category_id: editForm.category_id,
+      province_id: editForm.province_id || null,
       name: editForm.name.trim(),
       parade_number: Number(editForm.parade_number),
       representative: editForm.representative?.trim() || "",

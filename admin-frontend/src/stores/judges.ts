@@ -50,6 +50,21 @@ export const useJudgesStore = defineStore("judges", {
       // Si luego quieres un endpoint admin para ver asignaciones, lo añadimos.
     },
 
+    async getJudgeCategories(judgeId: number) {
+      const { data } = await http.get(`/admin/judges/${judgeId}/categories`)
+      return data as { judge_id: number; category_ids: number[] }
+    },
+
+    async resetJudgeVotes(judgeId: number) {
+      const { data } = await http.post(`/admin/judges/${judgeId}/reset-votes`)
+      return data as { message: string; judge_id: number; votes_reset: number }
+    },
+
+    async resetAllVotes() {
+      const { data } = await http.post("/admin/judges/reset-all-votes")
+      return data as { message: string; votes_reset: number }
+    },
+
     async setPresident(judgeId: number) {
       const { data } = await http.post(`/admin/judges/${judgeId}/set-president`)
       this.judges = this.judges.map((j) => ({

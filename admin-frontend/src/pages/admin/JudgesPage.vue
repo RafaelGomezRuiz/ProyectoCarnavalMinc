@@ -23,11 +23,17 @@
       <h2 class="text-lg font-semibold">Jurados</h2>
       <div class="flex flex-wrap gap-2">
         <button class="px-3 py-2 rounded border" @click="creating=true">Crear jurado</button>
+        <button class="px-3 py-2 rounded border border-red-300 text-red-700" @click="resetAllVotes">
+          Resetear todos los votos
+        </button>
         <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="loadAll">Refrescar</button>
       </div>
     </div>
 
     <div v-if="st.loading" class="text-gray-600">Cargando...</div>
+    <div v-if="assignSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+      {{ assignSuccess }}
+    </div>
     <div v-if="st.error" class="text-red-600 text-sm">{{ st.error }}</div>
 
     <div class="bg-white border rounded-xl overflow-hidden">
@@ -62,6 +68,9 @@
               <div class="flex flex-wrap gap-2">
                 <button class="px-3 py-2 rounded border" @click="openEdit(j)">Editar</button>
                 <button class="px-3 py-2 rounded border" @click="openAssign(j.id, j.name)">Asignar categorías</button>
+                <button class="px-3 py-2 rounded border border-red-300 text-red-700" @click="resetVotes(j)">
+                  Resetear votos
+                </button>
               </div>
             </td>
           </tr>
@@ -188,6 +197,7 @@ const creating = ref(false)
 
 const assigning = ref(false)
 const assignErr = ref("")
+const assignSuccess = ref("")
 const assignJudgeId = ref<number | null>(null)
 const assignJudgeName = ref("")
 const selectedCategoryIds = ref<number[]>([])
@@ -266,19 +276,43 @@ async function clearPresident() {
   }
 }
 
+async function resetVotes(judge: { id: number; name: string }) {
+  if (!confirm(`¿Resetear todos los votos de ${judge.name}? Esta acción limpia su historial de votos.`)) return
+  try {
+    const res = await st.resetJudgeVotes(judge.id)
+    alert(`${res.message}\nVotos reseteados: ${res.votes_reset}`)
+  } catch (e: any) {
+    alert(e?.response?.data?.message || "No se pudieron resetear los votos.")
+  }
+}
+
+async function resetAllVotes() {
+  if (!confirm("¿Resetear TODOS los votos del sistema? Esta acción borra todas las evaluaciones guardadas.")) return
+  try {
+    const res = await st.resetAllVotes()
+    alert(`${res.message}\nVotos reseteados: ${res.votes_reset}`)
+  } catch (e: any) {
+    alert(e?.response?.data?.message || "No se pudieron resetear todos los votos.")
+  }
+}
+
 function assignedCount(categoryId: number) {
   return (uiAssignments.value[categoryId] || []).length
 }
 
-function openAssign(judgeId: number, judgeName: string) {
+async function openAssign(judgeId: number, judgeName: string) {
   assignErr.value = ""
+  assignSuccess.value = ""
   assignJudgeId.value = judgeId
   assignJudgeName.value = judgeName
 
-  // No tenemos asignaciones desde API, así que iniciamos vacío (o lo que exista en UI)
-  selectedCategoryIds.value = []
-
-  assigning.value = true
+  try {
+    const data = await st.getJudgeCategories(judgeId)
+    selectedCategoryIds.value = (data.category_ids || []).map((x) => Number(x))
+    assigning.value = true
+  } catch (e: any) {
+    assignErr.value = e?.response?.data?.message || "No se pudieron cargar las categorías asignadas."
+  }
 }
 
 function isDisabledCategory(categoryId: number) {
@@ -289,6 +323,7 @@ function isDisabledCategory(categoryId: number) {
 
 async function saveAssign() {
   assignErr.value = ""
+  assignSuccess.value = ""
   try {
     const judgeId = assignJudgeId.value!
     // Validación UI: no permitir que una categoría supere 3
@@ -313,6 +348,10 @@ async function saveAssign() {
     })
 
     assigning.value = false
+    const qty = selectedCategoryIds.value.length
+    assignSuccess.value = qty > 0
+      ? `Asignación guardada correctamente para ${assignJudgeName.value}. Categorías asignadas: ${qty}.`
+      : `Asignación actualizada para ${assignJudgeName.value}. El jurado quedó sin categorías asignadas.`
   } catch (e: any) {
     assignErr.value = e?.response?.data?.message || e?.message || "Error asignando"
   }
