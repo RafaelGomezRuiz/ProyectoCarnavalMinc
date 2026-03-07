@@ -9,11 +9,13 @@ use App\Http\Controllers\Api\Admin\CriterionController;
 use App\Http\Controllers\Api\Admin\DashboardController;
 use App\Http\Controllers\Api\Admin\JudgeController;
 use App\Http\Controllers\Api\Admin\PhotoController;
+use App\Http\Controllers\Api\Admin\ProvinceController;
 use App\Http\Controllers\Api\Admin\TroupeController;
 use App\Http\Controllers\Api\Admin\UserController;
 
 
 use App\Http\Controllers\Api\Judge\VotingController;
+use App\Http\Controllers\Api\Judge\PresidentTieBreakController;
 use App\Http\Controllers\Api\Public\PublicAlbumController;
 use App\Http\Controllers\Api\Public\PublicPhotoController;
 use App\Http\Controllers\AuthController;
@@ -61,6 +63,7 @@ Route::get('/health', function () {
             Route::get('/categories/{category}/judges', [CategoryController::class, 'judges']);
             Route::post('/categories/{category}/assign-judges', [CategoryController::class, 'assignJudges']);
             Route::apiResource('troupes', TroupeController::class);
+            Route::apiResource('provinces', ProvinceController::class);
             Route::apiResource('criteria', CriterionController::class);
 
             Route::get('/judges', [JudgeController::class, 'index']);
@@ -72,6 +75,7 @@ Route::get('/health', function () {
             Route::post('/judges/{judge}/assign-categories', [JudgeController::class, 'assignCategories']);
 
             Route::post('/categories/{category}/close', [CategoryClosureController::class, 'close']);
+            Route::post('/categories/close-all', [CategoryClosureController::class, 'closeAll']);
             Route::get('/categories/{category}/ranking', [CategoryClosureController::class, 'ranking']);
             Route::get('/categories/{category}/results', [CategoryClosureController::class, 'results']);
             Route::get('/results', [CategoryClosureController::class, 'resultsAll']);
@@ -84,6 +88,10 @@ Route::get('/health', function () {
             Route::get('/criteria', [VotingController::class, 'criteria']);
             Route::post('/votes/submit', [VotingController::class, 'submit']);
             Route::get('/categories/{category}/history', [VotingController::class, 'myHistory']);
+            Route::get('/troupes/{troupe}/my-vote', [VotingController::class, 'myVote']);
+            Route::get('/president/voting-progress', [VotingController::class, 'presidentVotingProgress']);
+            Route::get('/president/tie-breaks', [PresidentTieBreakController::class, 'index']);
+            Route::post('/president/tie-breaks/resolve', [PresidentTieBreakController::class, 'resolve']);
         });
 
 

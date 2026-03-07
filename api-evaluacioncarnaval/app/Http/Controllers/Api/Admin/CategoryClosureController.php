@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Criterion;
 use App\Models\JudgeAssignment;
+use App\Models\PresidentTieBreak;
 use App\Models\Troupe;
 use App\Models\Vote;
 use Illuminate\Support\Facades\DB;
@@ -18,51 +19,67 @@ class CategoryClosureController extends Controller
             return response()->json(['message' => 'La categoría ya está cerrada.'], 422);
         }
 
-        // Validar 3 jurados asignados
-        $judgeCount = JudgeAssignment::where('category_id', $category->id)->count();
-        if ($judgeCount !== 3) {
-            return response()->json(['message' => "La categoría debe tener exactamente 3 jurados asignados. Tiene: {$judgeCount}"], 422);
-        }
-
-        $criteriaCount = Criterion::where('category_id', $category->id)->count();
-        if ($criteriaCount < 1) {
-            return response()->json(['message' => 'No hay criterios configurados.'], 422);
-        }
-
-        $troupeIds = Troupe::where('category_id', $category->id)->pluck('id');
-        if ($troupeIds->isEmpty()) {
-            return response()->json(['message' => 'No hay comparsas registradas en esta categoría.'], 422);
-        }
-
-        $judgeIds = JudgeAssignment::where('category_id', $category->id)->pluck('user_id');
-
-        // Validar que estén completos: 3 jurados * N comparsas * N criterios
-        $expectedVotes = $judgeIds->count() * $troupeIds->count() * $criteriaCount;
-
-        $actualVotes = Vote::whereIn('judge_id', $judgeIds)
-            ->whereIn('troupe_id', $troupeIds)
-            ->count();
-
-        if ($actualVotes !== $expectedVotes) {
-            return response()->json([
-                'message' => 'No se puede cerrar: faltan votos por completar.',
-                'expected_votes' => $expectedVotes,
-                'actual_votes' => $actualVotes,
-            ], 422);
+        $validationError = $this->validateClosureRequirements($category);
+        if ($validationError !== null) {
+            return response()->json($validationError, 422);
         }
 
         DB::transaction(function () use ($category) {
-            $category->update([
-                'is_closed' => true,
-                'closed_at' => now(),
-                'closed_by' => request()->user()->id,
-            ]);
+            $this->markAsClosed($category, (int) request()->user()->id);
         });
 
         // Retornar ranking inmediato
         return response()->json([
             'message' => 'Categoría cerrada.',
             'ranking' => $this->ranking($category),
+        ]);
+    }
+
+    public function closeAll()
+    {
+        $openCategories = Category::query()
+            ->where('is_closed', false)
+            ->orderBy('name')
+            ->get(['id', 'name', 'is_closed']);
+
+        if ($openCategories->isEmpty()) {
+            return response()->json([
+                'message' => 'No hay categorías abiertas para cerrar.',
+                'closed_categories' => [],
+            ]);
+        }
+
+        $errors = [];
+        foreach ($openCategories as $category) {
+            $validationError = $this->validateClosureRequirements($category);
+            if ($validationError !== null) {
+                $errors[] = [
+                    'category_id' => (int) $category->id,
+                    'category_name' => $category->name,
+                    ...$validationError,
+                ];
+            }
+        }
+
+        if (!empty($errors)) {
+            return response()->json([
+                'message' => 'No se pudieron cerrar todas las categorías. Revise los pendientes.',
+                'errors' => $errors,
+            ], 422);
+        }
+
+        DB::transaction(function () use ($openCategories) {
+            $userId = (int) request()->user()->id;
+            foreach ($openCategories as $category) {
+                $this->markAsClosed($category, $userId);
+            }
+        });
+
+        return response()->json([
+            'message' => 'Todas las categorías abiertas fueron cerradas.',
+            'closed_categories' => $openCategories
+                ->map(fn (Category $c) => ['id' => (int) $c->id, 'name' => $c->name])
+                ->values(),
         ]);
     }
 
@@ -81,36 +98,127 @@ class CategoryClosureController extends Controller
         return response()->json($this->buildResultsPayload());
     }
 
+    private function validateClosureRequirements(Category $category): ?array
+    {
+        $judgeCount = JudgeAssignment::where('category_id', $category->id)->count();
+        if ($judgeCount !== 3) {
+            return ['message' => "La categoría debe tener exactamente 3 jurados asignados. Tiene: {$judgeCount}"];
+        }
+
+        $criteriaCount = Criterion::where('category_id', $category->id)->count();
+        if ($criteriaCount < 1) {
+            return ['message' => 'No hay criterios configurados.'];
+        }
+
+        $troupeIds = Troupe::where('category_id', $category->id)->pluck('id');
+        if ($troupeIds->isEmpty()) {
+            return ['message' => 'No hay comparsas registradas en esta categoría.'];
+        }
+
+        $judgeIds = JudgeAssignment::query()
+            ->join('users', 'users.id', '=', 'judge_assignments.user_id')
+            ->where('judge_assignments.category_id', $category->id)
+            ->where('users.role', 'judge')
+            ->where('users.is_president', false)
+            ->pluck('judge_assignments.user_id');
+
+        if ($judgeIds->isEmpty()) {
+            return ['message' => 'No hay jurados regulares asignados para validar el cierre.'];
+        }
+
+        $expectedVotes = $judgeIds->count() * $troupeIds->count() * $criteriaCount;
+        $actualVotes = Vote::whereIn('judge_id', $judgeIds)
+            ->whereIn('troupe_id', $troupeIds)
+            ->count();
+
+        if ($actualVotes !== $expectedVotes) {
+            return [
+                'message' => 'No se puede cerrar: faltan votos por completar.',
+                'expected_votes' => $expectedVotes,
+                'actual_votes' => $actualVotes,
+            ];
+        }
+
+        return null;
+    }
+
+    private function markAsClosed(Category $category, int $userId): void
+    {
+        $category->update([
+            'is_closed' => true,
+            'closed_at' => now(),
+            'closed_by' => $userId,
+        ]);
+    }
+
     private function _ranking(Category $category)
     {
-        $troupeIds = Troupe::where('category_id', $category->id)->pluck('id');
-
         $rows = Vote::query()
             ->select([
                 'troupe_id',
+                'troupes.name as troupe_name',
+                'troupes.parade_number',
                 DB::raw('SUM(score) as total_score'),
             ])
-            ->whereIn('troupe_id', $troupeIds)
-            ->groupBy('troupe_id')
-            ->orderByDesc('total_score')
-            ->get();
-
-        $troupes = Troupe::whereIn('id', $rows->pluck('troupe_id'))
+            ->join('users', 'users.id', '=', 'votes.judge_id')
+            ->join('troupes', 'troupes.id', '=', 'votes.troupe_id')
+            ->where('troupes.category_id', $category->id)
+            ->where('users.is_president', false)
+            ->groupBy('troupe_id', 'troupes.name', 'troupes.parade_number')
             ->get()
-            ->keyBy('id');
+            ->map(fn ($r) => [
+                'troupe_id' => (int) $r->troupe_id,
+                'troupe_name' => $r->troupe_name,
+                'parade_number' => $r->parade_number,
+                'total_score' => (int) $r->total_score,
+            ])
+            ->values()
+            ->all();
 
-        $ranking = $rows->map(function ($r, $idx) use ($troupes) {
-            $t = $troupes[$r->troupe_id] ?? null;
+        $ordered = $this->applyTieBreakOrder($rows, 'category', $category->id);
+
+        $ranking = collect($ordered)->values()->map(function ($r, $idx) {
             return [
                 'position' => $idx + 1,
                 'troupe_id' => $r->troupe_id,
-                'troupe_name' => $t?->name,
-                'parade_number' => $t?->parade_number,
-                'total_score' => (int) $r->total_score,
+                'troupe_name' => $r['troupe_name'],
+                'parade_number' => $r['parade_number'],
+                'total_score' => $r['total_score'],
             ];
         });
 
         return $ranking;
+    }
+
+    private function applyTieBreakOrder(array $rows, string $scope, ?int $categoryId): array
+    {
+        $winnerMap = PresidentTieBreak::query()
+            ->where('scope', $scope)
+            ->when($categoryId !== null, fn ($q) => $q->where('category_id', $categoryId), fn ($q) => $q->whereNull('category_id'))
+            ->get(['score', 'winner_troupe_id'])
+            ->mapWithKeys(fn ($x) => [(int) $x->score => (int) $x->winner_troupe_id])
+            ->all();
+
+        usort($rows, function (array $a, array $b) use ($winnerMap) {
+            $scoreDiff = (int) $b['total_score'] <=> (int) $a['total_score'];
+            if ($scoreDiff !== 0) {
+                return $scoreDiff;
+            }
+
+            $score = (int) $a['total_score'];
+            $winnerId = $winnerMap[$score] ?? null;
+            if ($winnerId !== null) {
+                $aIsWinner = (int) $a['troupe_id'] === $winnerId;
+                $bIsWinner = (int) $b['troupe_id'] === $winnerId;
+                if ($aIsWinner !== $bIsWinner) {
+                    return $aIsWinner ? -1 : 1;
+                }
+            }
+
+            return strcmp((string) $a['troupe_name'], (string) $b['troupe_name']);
+        });
+
+        return $rows;
     }
 
     private function buildResultsPayload(?Category $category = null): array
@@ -141,25 +249,32 @@ class CategoryClosureController extends Controller
                 DB::raw('SUM(votes.score) as total_score'),
                 DB::raw('COUNT(DISTINCT votes.judge_id) as judges_total'),
             ])
+            ->join('users', 'users.id', '=', 'votes.judge_id')
             ->join('troupes', 'troupes.id', '=', 'votes.troupe_id')
             ->leftJoin('categories', 'categories.id', '=', 'troupes.category_id')
             ->whereIn('votes.troupe_id', $troupeIds)
+            ->where('users.is_president', false)
             ->groupBy('votes.troupe_id', 'troupes.name', 'troupes.parade_number', 'troupes.category_id', 'categories.name')
-            ->orderByDesc('total_score')
             ->get()
             ->values()
-            ->map(function ($r, $idx) {
-                return [
-                    'position' => $idx + 1,
-                    'troupe_id' => (int) $r->troupe_id,
-                    'troupe_name' => $r->troupe_name,
-                    'parade_number' => $r->parade_number,
-                    'category_id' => (int) $r->category_id,
-                    'category_name' => $r->category_name,
-                    'total_score' => (int) $r->total_score,
-                    'judges_total' => (int) $r->judges_total,
-                ];
-            });
+            ->map(fn ($r) => [
+                'troupe_id' => (int) $r->troupe_id,
+                'troupe_name' => $r->troupe_name,
+                'parade_number' => $r->parade_number,
+                'category_id' => (int) $r->category_id,
+                'category_name' => $r->category_name,
+                'total_score' => (int) $r->total_score,
+                'judges_total' => (int) $r->judges_total,
+            ])
+            ->all();
+
+        $rankingRows = $this->applyTieBreakOrder($ranking, $category ? 'category' : 'global', $category?->id);
+        $ranking = collect($rankingRows)->values()->map(function (array $r, int $idx) {
+            return [
+                'position' => $idx + 1,
+                ...$r,
+            ];
+        });
 
         $criterionMap = Criterion::query()
             ->get(['id', 'name'])
@@ -180,6 +295,7 @@ class CategoryClosureController extends Controller
             ->join('troupes', 'troupes.id', '=', 'votes.troupe_id')
             ->leftJoin('categories', 'categories.id', '=', 'troupes.category_id')
             ->whereIn('votes.troupe_id', $troupeIds)
+            ->where('users.is_president', false)
             ->orderBy('users.name')
             ->orderBy('troupes.name')
             ->get();

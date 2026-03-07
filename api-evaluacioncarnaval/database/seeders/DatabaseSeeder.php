@@ -15,7 +15,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             UserSeeder::class,
-            // Puedes añadir otros seeders aquí
+            ProvinceSeeder::class,
         ]);
     }
 }
