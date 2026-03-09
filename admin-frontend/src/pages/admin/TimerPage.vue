@@ -102,6 +102,93 @@
       </div>
     </section>
 
+    <section class="panel-surface p-5">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p class="text-xs uppercase tracking-[0.16em] text-slate-500">Candado de APK</p>
+          <h3 class="text-lg font-semibold text-slate-900">Control de acceso móvil</h3>
+          <p class="text-sm text-slate-600">
+            Bloquea o habilita el ingreso de la app móvil para todos los usuarios.
+          </p>
+        </div>
+        <div
+          class="inline-flex rounded-full px-3 py-1 text-xs font-semibold"
+          :class="mobileAccessState.is_locked ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'"
+        >
+          {{ mobileAccessState.is_locked ? "APK bloqueada" : "APK habilitada" }}
+        </div>
+      </div>
+
+      <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div class="lg:col-span-8">
+          <label class="block text-sm font-medium text-slate-700">Mensaje de bloqueo (opcional)</label>
+          <input
+            v-model="mobileLockReason"
+            class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-red-500 focus:ring-4 focus:ring-red-100"
+            placeholder="Ej: Sistema en mantenimiento institucional."
+          />
+            <p class="mt-2 text-xs text-slate-500">
+            Vigencia actual:
+            <b>{{ mobileAccessState.lock_until ? formatLockUntil(mobileAccessState.lock_until) : "hasta habilitar manualmente" }}</b>
+          </p>
+        </div>
+        <div class="lg:col-span-4 flex items-end justify-end">
+          <button
+            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
+            :disabled="mobileAccessLoading || mobileAccessSaving"
+            @click="loadMobileAccess"
+          >
+            Refrescar estado
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button
+          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+          :disabled="mobileAccessSaving"
+          @click="lockMobile(24)"
+        >
+          Bloquear 24h
+        </button>
+        <button
+          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+          :disabled="mobileAccessSaving"
+          @click="lockMobile(72)"
+        >
+          Bloquear 3 días
+        </button>
+        <button
+          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+          :disabled="mobileAccessSaving"
+          @click="lockMobile(168)"
+        >
+          Bloquear 7 días
+        </button>
+        <button
+          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+          :disabled="mobileAccessSaving"
+          @click="lockMobile(720)"
+        >
+          Bloquear 1 mes
+        </button>
+        <button
+          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+          :disabled="mobileAccessSaving"
+          @click="lockMobile(null)"
+        >
+          Bloquear manual
+        </button>
+        <button
+          class="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 disabled:opacity-50"
+          :disabled="mobileAccessSaving"
+          @click="unlockMobile"
+        >
+          Habilitar APK
+        </button>
+      </div>
+    </section>
+
     <section class="table-shell">
       <div class="border-b border-slate-200 px-5 py-4">
         <h3 class="font-semibold text-slate-900">Orden de paso</h3>
@@ -153,6 +240,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import http from "@/api/http"
 import { useCategoriesStore } from "@/stores/categories"
 import { useTroupesStore, type Troupe } from "@/stores/troupes"
 
@@ -168,9 +256,19 @@ const remainingMs = ref(SLOT_MS)
 const startedAtMs = ref<number | null>(null)
 const finishedTimes = ref<Record<number, string>>({})
 let ticker: ReturnType<typeof setInterval> | null = null
+const mobileAccessLoading = ref(false)
+const mobileAccessSaving = ref(false)
+const mobileLockReason = ref("")
+const mobileAccess = ref<{
+  is_locked: boolean
+  lock_until: string | null
+  reason: string | null
+} | null>(null)
+const mobileAccessState = computed(() => mobileAccess.value || { is_locked: false, lock_until: null, reason: null })
 
 onMounted(async () => {
   await Promise.all([categories.fetchAll(), troupes.fetchAll()])
+  await loadMobileAccess()
 })
 
 onBeforeUnmount(() => {
@@ -336,5 +434,69 @@ function statusClass(idx: number) {
   if (label === "En escenario") return "bg-cyan-100 text-cyan-800"
   if (label === "Lista") return "bg-amber-100 text-amber-800"
   return "bg-slate-100 text-slate-700"
+}
+
+async function loadMobileAccess() {
+  mobileAccessLoading.value = true
+  try {
+    const { data } = await http.get("/admin/mobile-access/status")
+    mobileAccess.value = {
+      is_locked: !!data?.is_locked,
+      lock_until: data?.lock_until || null,
+      reason: data?.reason || null,
+    }
+    if (!mobileLockReason.value && data?.reason) {
+      mobileLockReason.value = String(data.reason)
+    }
+  } catch (e: any) {
+    alert(e?.response?.data?.message || "No se pudo consultar el estado del candado APK.")
+  } finally {
+    mobileAccessLoading.value = false
+  }
+}
+
+async function lockMobile(hours: number | null) {
+  if (!confirm("¿Confirmas bloquear el acceso de la app móvil?")) return
+  mobileAccessSaving.value = true
+  try {
+    const { data } = await http.post("/admin/mobile-access/lock", {
+      duration_hours: hours,
+      reason: mobileLockReason.value?.trim() || null,
+    })
+    mobileAccess.value = {
+      is_locked: true,
+      lock_until: data?.lock_until || null,
+      reason: data?.reason || null,
+    }
+    alert(data?.message || "APK bloqueada.")
+  } catch (e: any) {
+    alert(e?.response?.data?.message || "No se pudo bloquear la APK.")
+  } finally {
+    mobileAccessSaving.value = false
+  }
+}
+
+async function unlockMobile() {
+  if (!confirm("¿Confirmas habilitar nuevamente el acceso de la app móvil?")) return
+  mobileAccessSaving.value = true
+  try {
+    const { data } = await http.post("/admin/mobile-access/unlock")
+    mobileAccess.value = {
+      is_locked: false,
+      lock_until: null,
+      reason: null,
+    }
+    alert(data?.message || "APK habilitada.")
+  } catch (e: any) {
+    alert(e?.response?.data?.message || "No se pudo habilitar la APK.")
+  } finally {
+    mobileAccessSaving.value = false
+  }
+}
+
+function formatLockUntil(iso: string) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return "fecha inválida"
+  return d.toLocaleString()
 }
 </script>
