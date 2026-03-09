@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\Admin\UserController;
 
 use App\Http\Controllers\Api\Judge\VotingController;
 use App\Http\Controllers\Api\Judge\PresidentTieBreakController;
+use App\Http\Controllers\Api\Judge\PresidentReportsController;
 use App\Http\Controllers\Api\Public\PublicAlbumController;
 use App\Http\Controllers\Api\Public\PublicPhotoController;
 use App\Http\Controllers\AuthController;
@@ -103,6 +104,9 @@ Route::get('/health', function () {
             Route::get('/president/voting-progress', [VotingController::class, 'presidentVotingProgress']);
             Route::get('/president/tie-breaks', [PresidentTieBreakController::class, 'index']);
             Route::post('/president/tie-breaks/resolve', [PresidentTieBreakController::class, 'resolve']);
+            Route::get('/reports/categories', [PresidentReportsController::class, 'categories']);
+            Route::get('/reports/results', [PresidentReportsController::class, 'resultsAll']);
+            Route::get('/reports/categories/{category}/results', [PresidentReportsController::class, 'resultsByCategory']);
         });
 
 
