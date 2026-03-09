@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(HandleCors::class);
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserRole::class,
+            'mobile.access' => \App\Http\Middleware\EnsureMobileAppUnlocked::class,
         ]);
         // 👇 Si prefieres aplicarlo solo en API:
 //

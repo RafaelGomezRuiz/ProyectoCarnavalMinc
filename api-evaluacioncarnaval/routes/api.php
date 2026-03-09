@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Admin\CategoryController;
 use App\Http\Controllers\Api\Admin\CriterionController;
 use App\Http\Controllers\Api\Admin\DashboardController;
 use App\Http\Controllers\Api\Admin\JudgeController;
+use App\Http\Controllers\Api\Admin\MobileAccessController;
 use App\Http\Controllers\Api\Admin\PhotoController;
 use App\Http\Controllers\Api\Admin\ProvinceController;
 use App\Http\Controllers\Api\Admin\TroupeController;
@@ -37,9 +38,9 @@ Route::get('/health', function () {
 
 // Rutas para el Panel de Administración
 //Route::prefix('admin')->name('admin.')->group(function () {
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('mobile.access');
 
-    Route::middleware(['jwt.auth'])->group(function () {
+    Route::middleware(['jwt.auth', 'mobile.access'])->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::get('/president', function () {
             $president = User::query()
@@ -85,6 +86,10 @@ Route::get('/health', function () {
             Route::get('/categories/{category}/ranking', [CategoryClosureController::class, 'ranking']);
             Route::get('/categories/{category}/results', [CategoryClosureController::class, 'results']);
             Route::get('/results', [CategoryClosureController::class, 'resultsAll']);
+
+            Route::get('/mobile-access/status', [MobileAccessController::class, 'status']);
+            Route::post('/mobile-access/lock', [MobileAccessController::class, 'lock']);
+            Route::post('/mobile-access/unlock', [MobileAccessController::class, 'unlock']);
         });
 
         // JUDGE
