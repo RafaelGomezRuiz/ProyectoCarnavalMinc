@@ -1,4 +1,5 @@
 import { http } from "@/src/api/http"
+import { upsertLocalVote } from "@/src/offline/local-votes"
 import * as SecureStore from "expo-secure-store"
 import { Platform } from "react-native"
 
@@ -71,6 +72,11 @@ export function isLikelyOfflineError(err: any): boolean {
 export async function enqueueOrReplacePendingVote(vote: Omit<PendingVote, "queued_at">) {
   const items = await getQueue()
   const next: PendingVote = { ...vote, queued_at: new Date().toISOString() }
+  await upsertLocalVote({
+    category_id: vote.category_id,
+    troupe_id: vote.troupe_id,
+    scores: vote.scores,
+  })
   const idx = items.findIndex((x) => Number(x.troupe_id) === Number(vote.troupe_id))
   if (idx >= 0) {
     items[idx] = next
@@ -101,6 +107,11 @@ export async function flushPendingVotes(): Promise<FlushResult> {
   for (const item of queue) {
     try {
       await http.post("/judge/votes/submit", {
+        troupe_id: item.troupe_id,
+        scores: item.scores,
+      })
+      await upsertLocalVote({
+        category_id: item.category_id,
         troupe_id: item.troupe_id,
         scores: item.scores,
       })

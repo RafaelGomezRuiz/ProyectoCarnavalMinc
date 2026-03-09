@@ -1,5 +1,5 @@
 import { http } from "@/src/api/http"
-import { canAccessMobileAdmin } from "@/src/auth/access"
+import { canAccessMobileAdmin, canAccessMobileReports } from "@/src/auth/access"
 import { useAuth } from "@/src/auth/useAuth"
 import { palette, shadowCard } from "@/src/ui/theme"
 import * as Print from "expo-print"
@@ -35,7 +35,8 @@ export default function AdminReportsPage() {
   const [ranking, setRanking] = useState<RankingRow[]>([])
   const [perJudge, setPerJudge] = useState<PerJudge[]>([])
 
-  const canAccess = canAccessMobileAdmin(user)
+  const isAdminAccess = canAccessMobileAdmin(user)
+  const canAccess = canAccessMobileReports(user)
   const judgeColumns = useMemo(
     () =>
       perJudge
@@ -61,14 +62,20 @@ export default function AdminReportsPage() {
   }, [judgeColumns, perJudge, ranking])
 
   async function loadCategories() {
-    const { data } = await http.get("/admin/categories")
+    const { data } = await http.get(isAdminAccess ? "/admin/categories" : "/judge/reports/categories")
     setCategories(data || [])
   }
 
   async function loadResults(nextCategoryId = categoryId) {
     setLoading(true)
     try {
-      const endpoint = nextCategoryId === 0 ? "/admin/results" : `/admin/categories/${nextCategoryId}/results`
+      const endpoint = isAdminAccess
+        ? nextCategoryId === 0
+          ? "/admin/results"
+          : `/admin/categories/${nextCategoryId}/results`
+        : nextCategoryId === 0
+          ? "/judge/reports/results"
+          : `/judge/reports/categories/${nextCategoryId}/results`
       const { data } = await http.get(endpoint)
       setRanking(data?.ranking || [])
       setPerJudge(data?.per_judge || [])
@@ -163,7 +170,7 @@ export default function AdminReportsPage() {
         <View style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 16 }}>
           <Text style={{ color: palette.text, fontWeight: "800", fontSize: 18 }}>Acceso restringido</Text>
           <Text style={{ color: palette.textMuted, marginTop: 8 }}>
-            Esta sección está disponible solo para administración/supervisión.
+            Esta sección está disponible para administración y presidencia del jurado.
           </Text>
         </View>
       </View>

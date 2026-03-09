@@ -1,8 +1,10 @@
 import { http } from "@/src/api/http"
 import { useEffect, useState } from "react"
+import { onForceSignOut } from "./session-events"
 import { clearToken, clearUser, getToken, getUser, setToken, setUser } from "./token"
 
 const STORAGE_TIMEOUT_MS = 2500
+const SESSION_HEARTBEAT_MS = 45000
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
   return Promise.race<T>([
@@ -29,7 +31,39 @@ export function useAuth() {
       setUsr(u)
       setLoading(false)
     })()
+
+    const off = onForceSignOut(() => {
+      setTok(null)
+      setUsr(null)
+      setLoading(false)
+    })
+
+    return () => {
+      off()
+    }
   }, [])
+
+  useEffect(() => {
+    if (!token) return
+    let stopped = false
+
+    const pingSession = async () => {
+      try {
+        await http.get("/me")
+      } catch {
+        if (stopped) return
+        // 401/423 se manejan en interceptor (logout forzado). Offline u otros errores se ignoran.
+      }
+    }
+
+    pingSession()
+    const interval = setInterval(pingSession, SESSION_HEARTBEAT_MS)
+
+    return () => {
+      stopped = true
+      clearInterval(interval)
+    }
+  }, [token])
 
   async function login(email: string, password: string) {
     // Ajusta endpoint según tu backend JWT:

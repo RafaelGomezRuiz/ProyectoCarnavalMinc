@@ -1,5 +1,7 @@
 import { http } from "@/src/api/http"
 import { PresidentBanner } from "@/components/president-banner"
+import { getCachedJSON, setCachedJSON } from "@/src/offline/cache"
+import { getLocalHistoryByCategory } from "@/src/offline/local-votes"
 import { palette, shadowCard } from "@/src/ui/theme"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
@@ -16,17 +18,51 @@ export default function CategoryTroupes() {
   const [showHistory, setShowHistory] = useState(false)
   const [loading, setLoading] = useState(false)
   const [q, setQ] = useState("")
+  const troupeCacheKey = `offline_category_${catId}_troupes_v1`
+  const historyCacheKey = `offline_category_${catId}_history_v1`
+
+  function mergeServerAndLocalHistory(serverHistory: any[], localHistory: any[]) {
+    const map = new Map<number, any>()
+    ;(serverHistory || []).forEach((h: any) => map.set(Number(h.troupe_id), h))
+    ;(localHistory || []).forEach((h: any) => {
+      map.set(Number(h.troupe_id), {
+        ...map.get(Number(h.troupe_id)),
+        troupe_id: h.troupe_id,
+        total_score: h.total_score,
+        updated_at: h.updated_at,
+        criteria: Object.entries(h.scores || {}).map(([criterion_id, score]) => ({
+          criterion_id: Number(criterion_id),
+          criterion_name: `Criterio ${criterion_id}`,
+          score: Number(score),
+        })),
+      })
+    })
+    return Array.from(map.values()).sort((a: any, b: any) => {
+      const da = new Date(a?.updated_at || 0).getTime()
+      const db = new Date(b?.updated_at || 0).getTime()
+      return db - da
+    })
+  }
 
   async function load() {
     setLoading(true)
     try {
-      const [tr, hist] = await Promise.all([
+      const [tr, hist, localHist] = await Promise.all([
         http.get(`/judge/categories/${catId}/troupes`),
         http.get(`/judge/categories/${catId}/history`),
+        getLocalHistoryByCategory(catId),
       ])
+      const mergedHistory = mergeServerAndLocalHistory(hist.data?.history || [], localHist)
       setItems(tr.data)
-      setVoted(new Set((hist.data?.voted_troupe_ids || []).map((x: any) => Number(x))))
-      setHistory(hist.data?.history || [])
+      setVoted(new Set(mergedHistory.map((x: any) => Number(x?.troupe_id))))
+      setHistory(mergedHistory)
+      await Promise.all([
+        setCachedJSON(troupeCacheKey, tr.data || []),
+        setCachedJSON(historyCacheKey, {
+          voted_troupe_ids: mergedHistory.map((x: any) => Number(x?.troupe_id)),
+          history: mergedHistory,
+        }),
+      ])
     } catch (e: any) {
       const status = Number(e?.response?.status || 0)
       if (status === 403) {
@@ -35,7 +71,20 @@ export default function CategoryTroupes() {
         setHistory([])
         return
       }
-      Alert.alert("Error", e?.response?.data?.message || "No se pudo cargar")
+      const [cachedTroupes, cachedHistory, localHist] = await Promise.all([
+        getCachedJSON<any[]>(troupeCacheKey),
+        getCachedJSON<any>(historyCacheKey),
+        getLocalHistoryByCategory(catId),
+      ])
+      const mergedHistory = mergeServerAndLocalHistory(cachedHistory?.history || [], localHist)
+      if (cachedTroupes?.length || mergedHistory.length) {
+        setItems(cachedTroupes || [])
+        setVoted(new Set(mergedHistory.map((x: any) => Number(x?.troupe_id))))
+        setHistory(mergedHistory)
+        Alert.alert("Sin internet", "Se cargaron comparsas e historial guardados localmente.")
+      } else {
+        Alert.alert("Error", e?.response?.data?.message || "No se pudo cargar")
+      }
     } finally {
       setLoading(false)
     }
@@ -55,6 +104,12 @@ export default function CategoryTroupes() {
     history.forEach((h) => map.set(Number(h.troupe_id), h))
     return map
   }, [history])
+
+  const troupeById = useMemo(() => {
+    const map = new Map<number, any>()
+    items.forEach((t) => map.set(Number(t.id), t))
+    return map
+  }, [items])
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg, padding: 16, gap: 10 }}>
@@ -144,7 +199,8 @@ export default function CategoryTroupes() {
                   }}
                 >
                   <Text style={{ color: palette.text, fontWeight: "700" }}>
-                    #{h.parade_number} - {h.troupe_name}
+                    #{h.parade_number ?? troupeById.get(Number(h.troupe_id))?.parade_number ?? "-"} -{" "}
+                    {h.troupe_name ?? troupeById.get(Number(h.troupe_id))?.name ?? `Comparsa ${h.troupe_id}`}
                   </Text>
                   <Text style={{ color: palette.textMuted, marginTop: 3, fontSize: 12 }}>
                     Total: {h.total_score} | Última edición: {h.updated_at ? String(h.updated_at).replace("T", " ").slice(0, 16) : "-"}

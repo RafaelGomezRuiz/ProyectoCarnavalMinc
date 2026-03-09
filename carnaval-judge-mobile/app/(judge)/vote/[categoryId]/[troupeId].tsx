@@ -1,6 +1,8 @@
 import { http } from "@/src/api/http"
+import { getLocalVote, upsertLocalVote } from "@/src/offline/local-votes"
 import { enqueueOrReplacePendingVote, isLikelyOfflineError } from "@/src/offline/vote-queue"
 import { PresidentBanner } from "@/components/president-banner"
+import { getCachedJSON, setCachedJSON } from "@/src/offline/cache"
 import { palette, shadowCard } from "@/src/ui/theme"
 import Slider from "@react-native-community/slider"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -20,24 +22,37 @@ export default function VotePage() {
   const [busy, setBusy] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(DURATION_SECONDS)
   const [running, setRunning] = useState(true)
+  const criteriaCacheKey = `offline_category_${catId}_criteria_v1`
+  const criteriaGlobalCacheKey = "offline_criteria_any_category_v1"
+  const historyCacheKey = `offline_category_${catId}_history_v1`
 
   async function load() {
     try {
-      const [criteriaRes, histRes] = await Promise.all([
+      const [criteriaRes, histRes, localVote] = await Promise.all([
         http.get("/judge/criteria", { params: { category_id: catId } }),
         http.get(`/judge/categories/${catId}/history`),
+        getLocalVote(catId, trId),
       ])
 
       const rows = histRes.data?.history || []
       const current = rows.find((x: any) => Number(x?.troupe_id) === trId)
       const existingScores: Record<string, number> = {}
-      if (current?.criteria?.length) {
-        current.criteria.forEach((c: any) => {
+      const sourceCriteria = localVote?.scores ? Object.entries(localVote.scores).map(([criterion_id, score]) => ({
+        criterion_id: Number(criterion_id),
+        score: Number(score),
+      })) : current?.criteria
+      if (sourceCriteria?.length) {
+        sourceCriteria.forEach((c: any) => {
           existingScores[String(c.criterion_id)] = Number(c.score)
         })
       }
 
       const data = criteriaRes.data || []
+      await Promise.all([
+        setCachedJSON(criteriaCacheKey, data),
+        setCachedJSON(criteriaGlobalCacheKey, data),
+        setCachedJSON(historyCacheKey, histRes.data || { voted_troupe_ids: [], history: [] }),
+      ])
 
       setCriteria(data)
       setScores(() => {
@@ -48,7 +63,44 @@ export default function VotePage() {
         return next
       })
     } catch (e: any) {
-      Alert.alert("Error", e?.response?.data?.message || "No se pudo cargar criterios")
+      const [cachedCriteria, cachedAnyCriteria, cachedHistory, localVote] = await Promise.all([
+        getCachedJSON<any[]>(criteriaCacheKey),
+        getCachedJSON<any[]>(criteriaGlobalCacheKey),
+        getCachedJSON<any>(historyCacheKey),
+        getLocalVote(catId, trId),
+      ])
+      const criteriaSource = cachedCriteria?.length ? cachedCriteria : cachedAnyCriteria
+      if (criteriaSource?.length) {
+        const rows = cachedHistory?.history || []
+        const current = rows.find((x: any) => Number(x?.troupe_id) === trId)
+        const existingScores: Record<string, number> = {}
+        const sourceCriteria = localVote?.scores
+          ? Object.entries(localVote.scores).map(([criterion_id, score]) => ({
+              criterion_id: Number(criterion_id),
+              score: Number(score),
+            }))
+          : current?.criteria
+        if (sourceCriteria?.length) {
+          sourceCriteria.forEach((c: any) => {
+            existingScores[String(c.criterion_id)] = Number(c.score)
+          })
+        }
+        setCriteria(criteriaSource || [])
+        setScores(() => {
+          const next: Record<number, number> = {}
+          ;(criteriaSource || []).forEach((c: any) => {
+            next[c.id] = Number(existingScores[c.id] ?? existingScores[String(c.id)] ?? 1)
+          })
+          return next
+        })
+        Alert.alert("Sin internet", "Se cargaron criterios guardados localmente.")
+      } else {
+        Alert.alert(
+          "Sin datos offline",
+          e?.response?.data?.message ||
+            "No se pudieron cargar criterios. Conéctate una vez para sincronizar esta categoría."
+        )
+      }
     }
   }
 
@@ -96,6 +148,11 @@ export default function VotePage() {
       criteria.forEach((c) => (payloadScores[c.id] = Number(scores[c.id])))
 
       await http.post("/judge/votes/submit", {
+        troupe_id: trId,
+        scores: payloadScores,
+      })
+      await upsertLocalVote({
+        category_id: catId,
         troupe_id: trId,
         scores: payloadScores,
       })

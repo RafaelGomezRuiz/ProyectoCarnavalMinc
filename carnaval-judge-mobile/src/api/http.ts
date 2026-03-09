@@ -1,8 +1,16 @@
 import { clearToken, clearUser, getToken } from "@/src/auth/token"
+import { emitForceSignOut } from "@/src/auth/session-events"
 import axios from "axios"
 
 const PROD_API_URL = "https://api-carnaval-2026.azurewebsites.net/api"
 const baseURL = PROD_API_URL
+
+async function forceNavigateLogin() {
+  try {
+    const expoRouter = await import("expo-router")
+    expoRouter.router.replace("/(auth)/login")
+  } catch {}
+}
 
 export const http = axios.create({
   baseURL,
@@ -27,6 +35,21 @@ http.interceptors.response.use(
     if (err?.response?.status === 401) {
       await clearToken()
       await clearUser()
+      emitForceSignOut({
+        reason: err?.response?.data?.message || "Tu sesión expiró. Debes iniciar sesión nuevamente.",
+      })
+      await forceNavigateLogin()
+    }
+
+    if (err?.response?.status === 423) {
+      await clearToken()
+      await clearUser()
+      emitForceSignOut({
+        reason:
+          err?.response?.data?.message ||
+          "La app móvil está bloqueada por administración. Acceso deshabilitado temporalmente.",
+      })
+      await forceNavigateLogin()
     }
     return Promise.reject(err)
   }

@@ -1,5 +1,5 @@
 import { http } from "@/src/api/http"
-import { canAccessMobileAdmin } from "@/src/auth/access"
+import { canAccessMobileAdmin, canAccessMobileReports } from "@/src/auth/access"
 import { useAuth } from "@/src/auth/useAuth"
 import { flushPendingVotes, getPendingVotesCount } from "@/src/offline/vote-queue"
 import { palette, shadowCard } from "@/src/ui/theme"
@@ -39,6 +39,7 @@ export default function SettingsPage() {
   })
 
   const canAdmin = canAccessMobileAdmin(user)
+  const canReports = canAccessMobileReports(user)
   const fontSizeBase = useMemo(() => (a11y.largeText ? 17 : 14), [a11y.largeText])
   const bgCard = a11y.highContrast ? "#FFFFFF" : palette.surface
   const borderCard = a11y.highContrast ? "#0F172A" : palette.border
@@ -227,6 +228,11 @@ export default function SettingsPage() {
           <QuickButton label="Panel administrativo" onPress={() => router.push("/(judge)/admin-tools")} />
           <QuickButton label="Reportes institucionales" onPress={() => router.push("/(judge)/admin-reports")} />
           <QuickButton label="Historial de jurados" onPress={() => router.push("/(judge)/admin-judge-history")} />
+        </Section>
+      ) : null}
+      {!canAdmin && canReports ? (
+        <Section title="Accesos de presidencia" bgCard={bgCard} borderCard={borderCard}>
+          <QuickButton label="Reportes institucionales" onPress={() => router.push("/(judge)/admin-reports")} />
         </Section>
       ) : null}
 

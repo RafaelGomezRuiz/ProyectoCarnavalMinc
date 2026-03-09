@@ -1,6 +1,7 @@
 import { http } from "@/src/api/http"
-import { canAccessMobileAdmin } from "@/src/auth/access"
+import { canAccessMobileAdmin, canAccessMobileReports } from "@/src/auth/access"
 import { useAuth } from "@/src/auth/useAuth"
+import { getCachedJSON, setCachedJSON } from "@/src/offline/cache"
 import { flushPendingVotes, getPendingVotesCount } from "@/src/offline/vote-queue"
 import { palette, shadowCard } from "@/src/ui/theme"
 import { useRouter } from "expo-router"
@@ -17,7 +18,9 @@ export default function Home() {
   const [pendingVotes, setPendingVotes] = useState(0)
   const openCount = items.filter((x) => !x.is_closed).length
   const closedCount = items.filter((x) => !!x.is_closed).length
-  const canAdmin = canAccessMobileAdmin(user)
+const canAdmin = canAccessMobileAdmin(user)
+const canReports = canAccessMobileReports(user)
+const HOME_CATEGORIES_CACHE_KEY = "offline_home_categories_v1"
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -28,6 +31,7 @@ export default function Home() {
       if (role === "judge") {
         const { data } = await http.get("/judge/my-categories")
         setItems(data)
+        await setCachedJSON(HOME_CATEGORIES_CACHE_KEY, data || [])
       } else {
         setItems([])
       }
@@ -36,7 +40,13 @@ export default function Home() {
       if (status === 403) {
         setItems([])
       } else {
-        Alert.alert("Error", e?.response?.data?.message || "No se pudo cargar")
+        const cached = await getCachedJSON<any[]>(HOME_CATEGORIES_CACHE_KEY)
+        if (cached && cached.length) {
+          setItems(cached)
+          Alert.alert("Sin internet", "Se cargaron las categorías guardadas localmente.")
+        } else {
+          Alert.alert("Error", e?.response?.data?.message || "No se pudo cargar")
+        }
       }
     } finally {
       setLoading(false)
@@ -108,6 +118,14 @@ export default function Home() {
                 style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
               >
                 <Text style={{ color: "white", fontWeight: "700" }}>Desempates</Text>
+              </Pressable>
+            ) : null}
+            {canReports ? (
+              <Pressable
+                onPress={() => router.push("/(judge)/admin-reports")}
+                style={{ backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}
+              >
+                <Text style={{ color: "white", fontWeight: "700" }}>Reportes</Text>
               </Pressable>
             ) : null}
               <Pressable
