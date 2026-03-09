@@ -1,6 +1,7 @@
 import { http } from "@/src/api/http"
 import { canAccessMobileAdmin } from "@/src/auth/access"
 import { useAuth } from "@/src/auth/useAuth"
+import { clearPendingVotes, getPendingVotesCount } from "@/src/offline/vote-queue"
 import { palette, shadowCard } from "@/src/ui/theme"
 import { useRouter } from "expo-router"
 import { useEffect, useMemo, useState } from "react"
@@ -26,6 +27,7 @@ export default function AdminToolsPage() {
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [categories, setCategories] = useState<CategoryItem[]>([])
   const [judges, setJudges] = useState<JudgeItem[]>([])
+  const [pendingVotes, setPendingVotes] = useState(0)
 
   const canAccess = canAccessMobileAdmin(user)
   const openCount = useMemo(() => categories.filter((c) => !c.is_closed).length, [categories])
@@ -40,6 +42,7 @@ export default function AdminToolsPage() {
       ])
       setCategories(catRes.data || [])
       setJudges(judgeRes.data || [])
+      setPendingVotes(await getPendingVotesCount())
     } catch (e: any) {
       Alert.alert("Error", e?.response?.data?.message || "No se pudo cargar el panel administrativo.")
     } finally {
@@ -105,6 +108,17 @@ export default function AdminToolsPage() {
       const { data } = await http.post(`/admin/judges/${judge.id}/reset-votes`)
       Alert.alert("Jurado actualizado", `${judge.name}\nVotos reseteados: ${data?.votes_reset ?? 0}`)
       await load()
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function clearLocalPendingVotes() {
+    setBusyAction("clear-local-pending")
+    try {
+      await clearPendingVotes()
+      setPendingVotes(0)
+      Alert.alert("Operación completada", "Se limpiaron las evaluaciones pendientes guardadas localmente.")
     } finally {
       setBusyAction(null)
     }
@@ -184,6 +198,25 @@ export default function AdminToolsPage() {
             }
           />
         </View>
+      </View>
+
+      <View style={{ backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 12, ...shadowCard }}>
+        <Text style={{ color: palette.text, fontWeight: "800", fontSize: 15 }}>Control offline local</Text>
+        <Text style={{ color: palette.textMuted, marginTop: 4, fontSize: 12 }}>
+          Pendientes en este dispositivo: {pendingVotes}
+        </Text>
+        <ActionButton
+          label="Limpiar pendientes locales"
+          color={palette.danger}
+          disabled={busyAction !== null}
+          onPress={() =>
+            withConfirm(
+              "Limpiar pendientes",
+              "Esto borrará las evaluaciones pendientes guardadas localmente en este dispositivo.",
+              clearLocalPendingVotes
+            )
+          }
+        />
       </View>
 
       <View style={{ backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderColor: palette.border, padding: 12, ...shadowCard }}>

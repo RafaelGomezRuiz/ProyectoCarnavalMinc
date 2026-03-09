@@ -1,7 +1,7 @@
 import { http } from "@/src/api/http"
 import { useAuth } from "@/src/auth/useAuth"
 import { palette, shadowCard } from "@/src/ui/theme"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native"
 
 type TieTroupe = {
@@ -44,7 +44,7 @@ export default function TieBreaksPage() {
     return globalTies.length > 0
   }, [categoryTies, globalTies])
 
-  async function load() {
+  const load = useCallback(async () => {
     if (!isPresident) {
       setLoading(false)
       return
@@ -62,11 +62,11 @@ export default function TieBreaksPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [isPresident])
 
   useEffect(() => {
     load()
-  }, [isPresident])
+  }, [load])
 
   async function resolveTie(tie: TieGroup, troupeId: number) {
     const key = `${tie.scope}-${tie.category_id ?? "global"}-${tie.score}`

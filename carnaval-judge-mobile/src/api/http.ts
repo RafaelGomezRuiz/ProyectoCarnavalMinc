@@ -7,7 +7,10 @@ const baseURL = PROD_API_URL
 export const http = axios.create({
   baseURL,
   timeout: 20000,
-  headers: { Accept: "application/json" },
+  headers: {
+    Accept: "application/json",
+    "X-Client-App": "carnaval-judge-mobile",
+  },
 })
 
 http.interceptors.request.use(async (config) => {

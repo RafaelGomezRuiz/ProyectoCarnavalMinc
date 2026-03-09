@@ -18,8 +18,6 @@ export default function VotePage() {
   const [criteria, setCriteria] = useState<{ id: number; name: string }[]>([])
   const [scores, setScores] = useState<Record<number, number>>({})
   const [busy, setBusy] = useState(false)
-  const [hasExistingVote, setHasExistingVote] = useState(false)
-  const [allowVoteEdit, setAllowVoteEdit] = useState(true)
   const [secondsLeft, setSecondsLeft] = useState(DURATION_SECONDS)
   const [running, setRunning] = useState(true)
 
@@ -29,15 +27,9 @@ export default function VotePage() {
         http.get("/judge/criteria", { params: { category_id: catId } }),
         http.get(`/judge/categories/${catId}/history`),
       ])
-      const catsRes = await http.get("/judge/my-categories")
 
       const rows = histRes.data?.history || []
       const current = rows.find((x: any) => Number(x?.troupe_id) === trId)
-      const votedIds = new Set((histRes.data?.voted_troupe_ids || []).map((x: any) => Number(x)))
-      const categoryMeta = (catsRes.data || []).find((x: any) => Number(x?.id) === catId)
-
-      setHasExistingVote(votedIds.has(trId))
-      setAllowVoteEdit(!!categoryMeta?.allow_vote_edit)
       const existingScores: Record<string, number> = {}
       if (current?.criteria?.length) {
         current.criteria.forEach((c: any) => {
@@ -60,6 +52,7 @@ export default function VotePage() {
     }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [catId, trId])
   useEffect(() => {
     setSecondsLeft(DURATION_SECONDS)
@@ -96,12 +89,6 @@ export default function VotePage() {
   async function submit() {
     const msg = validate()
     if (msg) return Alert.alert("Validación", msg)
-    if (hasExistingVote && !allowVoteEdit) {
-      return Alert.alert(
-        "Edición bloqueada",
-        "Ya evaluaste esta comparsa y la API actual no tiene habilitada la edición para esta categoría."
-      )
-    }
 
     setBusy(true)
     try {
@@ -112,7 +99,6 @@ export default function VotePage() {
         troupe_id: trId,
         scores: payloadScores,
       })
-      setHasExistingVote(true)
       Alert.alert("OK", "Evaluación enviada.")
       router.replace(`/(judge)/category/${catId}`)
     } catch (e: any) {
@@ -124,7 +110,6 @@ export default function VotePage() {
           troupe_id: trId,
           scores: payloadScores,
         })
-        setHasExistingVote(true)
         Alert.alert(
           "Guardado sin internet",
           "Tu evaluación quedó guardada en el dispositivo y se enviará automáticamente cuando vuelva la conexión."
@@ -134,11 +119,6 @@ export default function VotePage() {
       }
 
       const msg = e?.response?.data?.message || "No se pudo enviar"
-      if (String(msg).toLowerCase().includes("no está habilitada la edición")) {
-        setAllowVoteEdit(false)
-        Alert.alert("Error", "La API del servidor aún tiene bloqueada la edición para esta categoría.")
-        return
-      }
       Alert.alert("Error", msg)
     } finally {
       setBusy(false)
@@ -276,19 +256,19 @@ export default function VotePage() {
       />
 
       <Pressable
-        disabled={busy || (hasExistingVote && !allowVoteEdit)}
+        disabled={busy}
         onPress={submit}
         style={{
           backgroundColor: palette.primary,
           padding: 14,
           borderRadius: 16,
           alignItems: "center",
-          opacity: busy || (hasExistingVote && !allowVoteEdit) ? 0.6 : 1,
+          opacity: busy ? 0.6 : 1,
           ...shadowCard,
         }}
       >
         <Text style={{ color: "white", fontWeight: "700" }}>
-          {busy ? "Enviando..." : hasExistingVote && !allowVoteEdit ? "Edición bloqueada" : "Enviar evaluación"}
+          {busy ? "Enviando..." : "Enviar evaluación"}
         </Text>
       </Pressable>
     </View>

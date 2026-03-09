@@ -28,12 +28,20 @@ export default function CategoryTroupes() {
       setVoted(new Set((hist.data?.voted_troupe_ids || []).map((x: any) => Number(x))))
       setHistory(hist.data?.history || [])
     } catch (e: any) {
+      const status = Number(e?.response?.status || 0)
+      if (status === 403) {
+        setItems([])
+        setVoted(new Set())
+        setHistory([])
+        return
+      }
       Alert.alert("Error", e?.response?.data?.message || "No se pudo cargar")
     } finally {
       setLoading(false)
     }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [catId])
 
   const filtered = useMemo(() => {
@@ -169,11 +177,14 @@ export default function CategoryTroupes() {
           const done = voted.has(item.id)
           const hist = historyByTroupe.get(Number(item.id))
           const savedScore = hist?.total_score
+          const provinceFromRelation =
+            item?.province && typeof item.province === "object" ? item.province?.name : null
           const provinceName =
+            provinceFromRelation ||
             item?.province_name ||
-            item?.province ||
-            item?.provincia ||
-            item?.origin_province ||
+            (typeof item?.province === "string" ? item.province : null) ||
+            (typeof item?.provincia === "string" ? item.provincia : null) ||
+            (typeof item?.origin_province === "string" ? item.origin_province : null) ||
             "Provincia no registrada"
           return (
             <Pressable

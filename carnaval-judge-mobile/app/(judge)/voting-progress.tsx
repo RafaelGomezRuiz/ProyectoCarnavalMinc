@@ -1,7 +1,7 @@
 import { http } from "@/src/api/http"
 import { useAuth } from "@/src/auth/useAuth"
 import { palette, shadowCard } from "@/src/ui/theme"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native"
 
 type JudgeProgress = {
@@ -40,7 +40,7 @@ export default function VotingProgressPage() {
 
   const isPresident = !!user?.is_president
 
-  async function load() {
+  const load = useCallback(async () => {
     if (!isPresident) {
       setLoading(false)
       return
@@ -55,11 +55,11 @@ export default function VotingProgressPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [isPresident])
 
   useEffect(() => {
     load()
-  }, [isPresident])
+  }, [load])
 
   if (!isPresident) {
     return (

@@ -85,6 +85,10 @@ export async function getPendingVotesCount() {
   return items.length
 }
 
+export async function clearPendingVotes() {
+  await saveQueue([])
+}
+
 export async function flushPendingVotes(): Promise<FlushResult> {
   const queue = await getQueue()
   if (!queue.length) return { sent: 0, discarded: 0, pending: 0, stoppedByOffline: false }
