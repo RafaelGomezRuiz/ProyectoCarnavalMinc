@@ -72,6 +72,7 @@ Route::get('/health', function () {
             Route::post('/judges', [JudgeController::class, 'store']);
             Route::put('/judges/{judge}', [JudgeController::class, 'update']);
             Route::patch('/judges/{judge}', [JudgeController::class, 'update']);
+            Route::delete('/judges/{judge}', [JudgeController::class, 'destroy']);
             Route::get('/judges/{judge}/categories', [JudgeController::class, 'categories']);
             Route::get('/judges/{judge}/history', [JudgeController::class, 'history']);
             Route::post('/judges/{judge}/votes/override', [JudgeController::class, 'overrideVotes']);

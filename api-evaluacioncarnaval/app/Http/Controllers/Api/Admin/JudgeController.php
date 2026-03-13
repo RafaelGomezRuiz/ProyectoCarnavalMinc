@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\JudgeStoreRequest;
 use App\Http\Requests\Admin\JudgeUpdateRequest;
 use App\Models\Criterion;
 use App\Models\JudgeAssignment;
+use App\Models\PresidentTieBreak;
 use App\Models\Troupe;
 use App\Models\User;
 use App\Models\Vote;
@@ -56,6 +57,29 @@ class JudgeController extends Controller
         $judge->save();
 
         return response()->json($judge->only(['id','name','email','role','is_president']));
+    }
+
+    public function destroy(User $judge)
+    {
+        if ($judge->role !== 'judge') {
+            return response()->json(['message' => 'El usuario no es jurado.'], 422);
+        }
+
+        DB::transaction(function () use ($judge) {
+            Vote::query()->where('judge_id', $judge->id)->delete();
+            JudgeAssignment::query()->where('user_id', $judge->id)->delete();
+
+            if ($judge->is_president) {
+                PresidentTieBreak::query()->delete();
+            }
+
+            $judge->delete();
+        });
+
+        return response()->json([
+            'message' => 'Jurado eliminado correctamente.',
+            'judge_id' => (int) $judge->id,
+        ]);
     }
 
     public function setPresident(User $judge)
