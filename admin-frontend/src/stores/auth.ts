@@ -1,8 +1,11 @@
 import { defineStore } from "pinia"
+import axios from "axios"
 import http from "@/api/http"
+import { API_BASE_URL } from "@/api/http"
 
-type User = { id: number; name: string; email: string; role: "admin" | "judge" | "supervisor" }
+type User = { id: number; name: string; email: string; role: "admin" | "judge" | "supervisor"; is_president?: boolean }
 type PresidentLite = { id: number; name: string; email: string; role: "judge"; is_president: true }
+const SENSITIVE_ACTION_EMAILS = ["kaking.choi@cultura.gob.do", "soporte@cultura.gob.do"]
 
 export const useAuthStore = defineStore("auth", {
   state: () => ({
@@ -18,6 +21,20 @@ export const useAuthStore = defineStore("auth", {
     isSupervisor: (s) => s.user?.role === "supervisor",
     isAdminLike: (s) => s.user?.role === "admin" || s.user?.role === "supervisor",
     isJudge: (s) => s.user?.role === "judge",
+    isPresident: (s) => s.user?.role === "judge" && !!s.user?.is_president,
+    canAccessAdmin: (s) => s.user?.role === "admin" || s.user?.role === "supervisor",
+    canEditAdmin: (s) => {
+      const email = String(s.user?.email || "").toLowerCase()
+      return s.user?.role === "admin" || SENSITIVE_ACTION_EMAILS.includes(email)
+    },
+    isReadOnlyAdmin: (s) => {
+      const email = String(s.user?.email || "").toLowerCase()
+      return s.user?.role === "supervisor" && !SENSITIVE_ACTION_EMAILS.includes(email)
+    },
+    canManageSensitive: (s) => {
+      const email = String(s.user?.email || "").toLowerCase()
+      return s.user?.role === "admin" || SENSITIVE_ACTION_EMAILS.includes(email)
+    },
   },
   actions: {
     async login(email: string, password: string) {
@@ -50,6 +67,17 @@ export const useAuthStore = defineStore("auth", {
       } catch {
         this.president = null
       }
+    },
+    async confirmPassword(password: string) {
+      if (!this.user?.email) throw new Error("No hay usuario autenticado.")
+      await axios.post(`${API_BASE_URL}/login`, {
+        email: this.user.email,
+        password,
+        device_name: "web-confirm",
+      }, {
+        headers: { Accept: "application/json" },
+        timeout: 20000,
+      })
     },
     logoutLocal() {
       this.token = ""

@@ -1,10 +1,10 @@
 import axios from "axios"
 import { useAuthStore } from "@/stores/auth"
 
-const baseURL = "https://api-carnaval-2026.azurewebsites.net/api"
+export const API_BASE_URL = "https://api-carnaval-2026.azurewebsites.net/api"
 
 const http = axios.create({
-  baseURL,
+  baseURL: API_BASE_URL,
   timeout: 20000,
 })
 

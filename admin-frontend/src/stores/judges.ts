@@ -44,6 +44,14 @@ export const useJudgesStore = defineStore("judges", {
       if (idx >= 0) this.judges[idx] = data
     },
 
+    async removeJudge(judgeId: number) {
+      const { data } = await http.delete(`/admin/judges/${judgeId}`, {
+        timeout: 60000,
+      })
+      this.judges = this.judges.filter((j) => j.id !== judgeId)
+      return data as { message: string; judge_id: number }
+    },
+
     async assignJudgeCategories(judgeId: number, categoryIds: number[]) {
       await http.post(`/admin/judges/${judgeId}/assign-categories`, { category_ids: categoryIds })
       // Nota: el API no devuelve asignaciones. Mantenemos estado UI local.

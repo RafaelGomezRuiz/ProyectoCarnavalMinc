@@ -4,14 +4,17 @@
       <h2 class="text-lg font-semibold">Categorías</h2>
       <div class="flex flex-wrap gap-2">
         <button class="px-3 py-2 rounded border" @click="creating=true">Nueva categoría</button>
-        <button class="px-3 py-2 rounded border border-red-300 text-red-700" @click="closeAll">
+        <button class="px-3 py-2 rounded border border-red-300 text-red-700 disabled:opacity-50" :disabled="!canManageSensitive" @click="closeAll">
           Cerrar todas
         </button>
-        <button class="px-3 py-2 rounded border border-emerald-300 text-emerald-700" @click="openAll">
+        <button class="px-3 py-2 rounded border border-emerald-300 text-emerald-700 disabled:opacity-50" :disabled="!canManageSensitive" @click="openAll">
           Abrir todas
         </button>
         <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="st.fetchAll">Refrescar</button>
       </div>
+    </div>
+    <div v-if="!canManageSensitive" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      Solo `admin`, `kaking.choi@cultura.gob.do` y `soporte@cultura.gob.do` pueden cerrar, abrir o eliminar categorías.
     </div>
 
     <div v-if="creating" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-30">
@@ -72,10 +75,10 @@
               <button class="px-3 py-1.5 rounded border" @click="toggleEdit(c)">Editar</button>
               <button class="px-3 py-1.5 rounded border" @click="openAssignJudges(c)">Asignar jurados</button>
               <button class="px-3 py-1.5 rounded border" @click="showRanking(c)">Ranking</button>
-              <button class="px-3 py-1.5 rounded bg-gray-900 text-white" :disabled="c.is_closed" @click="closeCat(c)">
+              <button class="px-3 py-1.5 rounded bg-gray-900 text-white disabled:opacity-50" :disabled="c.is_closed || !canManageSensitive" @click="closeCat(c)">
                 Cerrar
               </button>
-              <button class="px-3 py-1.5 rounded bg-red-600 text-white" :disabled="c.is_closed" @click="remove(c.id)">
+              <button class="px-3 py-1.5 rounded bg-red-600 text-white disabled:opacity-50" :disabled="c.is_closed || !canManageSensitive" @click="remove(c.id)">
                 Eliminar
               </button>
             </td>
@@ -162,6 +165,16 @@
       </div>
     </div>
 
+    <PasswordConfirmModal
+      v-model="securityModalOpen"
+      :title="securityTitle"
+      :message="securityMessage"
+      :loading="securityLoading"
+      :error="securityError"
+      confirm-label="Autorizar"
+      @confirm="confirmSensitiveAction"
+    />
+
     <div v-if="rankingModal" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl border w-full max-w-2xl p-5">
         <h3 class="font-semibold">Ranking - {{ rankingTitle }}</h3>
@@ -197,12 +210,15 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue"
+import { computed, onMounted, reactive, ref } from "vue"
 import { useCategoriesStore } from "@/stores/categories"
 import { useProvincesStore } from "@/stores/provinces"
+import { useAuthStore } from "@/stores/auth"
+import PasswordConfirmModal from "@/components/PasswordConfirmModal.vue"
 
 const st = useCategoriesStore()
 const provinces = useProvincesStore()
+const auth = useAuthStore()
 
 const form = reactive({ name: "", description: "", province_id: 0 })
 const err = ref("")
@@ -222,6 +238,13 @@ const assignCategoryId = ref<number | null>(null)
 const assignCategoryTitle = ref("")
 const assignCandidates = ref<any[]>([])
 const selectedJudgeIds = ref<number[]>([])
+const securityModalOpen = ref(false)
+const securityTitle = ref("")
+const securityMessage = ref("")
+const securityError = ref("")
+const securityLoading = ref(false)
+const pendingSensitiveAction = ref<null | (() => Promise<void>)>(null)
+const canManageSensitive = computed(() => auth.canManageSensitive)
 
 onMounted(async () => {
   await Promise.all([st.fetchAll(), provinces.fetchAll()])
@@ -258,20 +281,23 @@ async function saveEdit() {
 }
 
 async function remove(id: number) {
+  if (!canManageSensitive.value) return unauthorizedSensitiveAction()
   if (!confirm("¿Eliminar categoría?")) return
   try { await st.remove(id) } catch (e: any) { alert(e?.response?.data?.message || "Error") }
 }
 
 async function closeCat(c: any) {
-  if (!confirm(`¿Cerrar categoría "${c.name}"? Esto bloqueará votos.`)) return
-  try {
-    const res = await st.closeCategory(c.id)
-    rankingTitle.value = c.name
-    ranking.value = res.ranking || []
-    rankingModal.value = true
-  } catch (e: any) {
-    alert(e?.response?.data?.message || "No se pudo cerrar")
-  }
+  if (!canManageSensitive.value) return unauthorizedSensitiveAction()
+  openSecurityModal(
+    "Confirmar cierre de categoría",
+    `Escribe tu contraseña para cerrar la categoría "${c.name}". Esto bloqueará votos.`,
+    async () => {
+      const res = await st.closeCategory(c.id)
+      rankingTitle.value = c.name
+      ranking.value = res.ranking || []
+      rankingModal.value = true
+    }
+  )
 }
 
 async function showRanking(c: any) {
@@ -285,21 +311,28 @@ async function showRanking(c: any) {
 }
 
 async function closeAll() {
-  if (!confirm("¿Cerrar todas las categorías abiertas? Esto bloqueará cualquier edición en la app móvil.")) return
-  try {
-    const res = await st.closeAllCategories()
-    const total = res?.closed_categories?.length || 0
-    alert(`Categorías cerradas: ${total}`)
-  } catch (e: any) {
-    const detailList = (e?.response?.data?.errors || [])
-      .map((x: any) => `- ${x.category_name}: ${x.message}`)
-      .join("\n")
-    const msg = e?.response?.data?.message || "No se pudieron cerrar todas las categorías."
-    alert(detailList ? `${msg}\n\n${detailList}` : msg)
-  }
+  if (!canManageSensitive.value) return unauthorizedSensitiveAction()
+  openSecurityModal(
+    "Confirmar cierre masivo",
+    "Escribe tu contraseña para cerrar todas las categorías abiertas.",
+    async () => {
+      try {
+        const res = await st.closeAllCategories()
+        const total = res?.closed_categories?.length || 0
+        alert(`Categorías cerradas: ${total}`)
+      } catch (e: any) {
+        const detailList = (e?.response?.data?.errors || [])
+          .map((x: any) => `- ${x.category_name}: ${x.message}`)
+          .join("\n")
+        const msg = e?.response?.data?.message || "No se pudieron cerrar todas las categorías."
+        alert(detailList ? `${msg}\n\n${detailList}` : msg)
+      }
+    }
+  )
 }
 
 async function openAll() {
+  if (!canManageSensitive.value) return unauthorizedSensitiveAction()
   if (!confirm("¿Abrir todas las categorías cerradas? Esto habilitará edición y votación nuevamente.")) return
   try {
     const res = await st.openAllCategories()
@@ -341,5 +374,34 @@ async function saveAssignJudges() {
   } catch (e: any) {
     assignJudgesErr.value = e?.response?.data?.message || "Error asignando jurados"
   }
+}
+
+function openSecurityModal(title: string, message: string, action: () => Promise<void>) {
+  securityTitle.value = title
+  securityMessage.value = message
+  securityError.value = ""
+  pendingSensitiveAction.value = action
+  securityModalOpen.value = true
+}
+
+async function confirmSensitiveAction(password: string) {
+  if (!pendingSensitiveAction.value) return
+
+  securityLoading.value = true
+  securityError.value = ""
+  try {
+    await auth.confirmPassword(password.trim())
+    await pendingSensitiveAction.value()
+    securityModalOpen.value = false
+    pendingSensitiveAction.value = null
+  } catch (e: any) {
+    securityError.value = e?.response?.data?.message || e?.response?.data?.error || e?.message || "No se pudo validar la contraseña."
+  } finally {
+    securityLoading.value = false
+  }
+}
+
+function unauthorizedSensitiveAction() {
+  alert("No tienes permiso para cerrar, abrir o eliminar categorías.")
 }
 </script>

@@ -32,13 +32,16 @@
         <div class="panel-surface p-3">
           <div class="mb-3 rounded-xl bg-gradient-to-r from-slate-900 to-blue-900 px-4 py-4 text-white">
             <p class="text-xs uppercase tracking-[0.16em] text-white/80">Módulo activo</p>
-            <p class="mt-1 text-sm font-semibold">{{ auth.isAdminLike ? "Administración" : "Jurado" }}</p>
+            <p class="mt-1 text-sm font-semibold">{{ activeModuleLabel }}</p>
+          </div>
+          <div v-if="auth.isReadOnlyAdmin" class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Acceso de solo lectura.
           </div>
 
           <nav class="space-y-1.5">
             <RouterLink
-              v-if="auth.isAdminLike"
-              v-for="item in adminLinks"
+              v-if="auth.canAccessAdmin"
+              v-for="item in visibleAdminLinks"
               :key="item.to"
               v-slot="{ isActive, href, navigate }"
               :to="item.to"
@@ -50,7 +53,20 @@
             </RouterLink>
 
             <RouterLink
-              v-if="auth.isJudge"
+              v-else-if="auth.isPresident"
+              v-for="item in presidentLinks"
+              :key="item.to"
+              v-slot="{ isActive, href, navigate }"
+              :to="item.to"
+              custom
+            >
+              <a :href="href" :class="navItemClass(isActive)" @click="navigate">
+                <span>{{ item.label }}</span>
+              </a>
+            </RouterLink>
+
+            <RouterLink
+              v-else-if="auth.isJudge"
               v-for="item in judgeLinks"
               :key="item.to"
               v-slot="{ isActive, href, navigate }"
@@ -76,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from "vue"
+import { computed, onMounted } from "vue"
 import { useAuthStore } from "@/stores/auth"
 import { useRouter } from "vue-router"
 
@@ -84,17 +100,34 @@ const auth = useAuthStore()
 const router = useRouter()
 
 const adminLinks = [
-  { label: "Dashboard", to: "/admin" },
-  { label: "Categorías", to: "/admin/categories" },
-  { label: "Comparsas", to: "/admin/troupes" },
-  { label: "Provincias", to: "/admin/provinces" },
-  { label: "Criterios", to: "/admin/criteria" },
-  { label: "Jurados", to: "/admin/judges" },
-  { label: "Resultados", to: "/admin/results" },
-  { label: "Cronómetro", to: "/admin/timer" },
+  { label: "Dashboard", to: "/admin", readOnly: true },
+  { label: "Categorías", to: "/admin/categories", readOnly: true },
+  { label: "Comparsas", to: "/admin/troupes", readOnly: false },
+  { label: "Provincias", to: "/admin/provinces", readOnly: false },
+  { label: "Criterios", to: "/admin/criteria", readOnly: false },
+  { label: "Jurados", to: "/admin/judges", readOnly: false },
+  { label: "Asignaciones", to: "/admin/assignments", readOnly: true },
+  { label: "Historial jurados", to: "/admin/judge-history", readOnly: true },
+  { label: "Resultados", to: "/admin/results", readOnly: true },
+  { label: "Cronómetro", to: "/admin/timer", readOnly: false },
 ]
 
 const judgeLinks = [{ label: "Mis categorías", to: "/judge" }]
+const presidentLinks = [
+  { label: "Desempates", to: "/president" },
+  { label: "Reportes", to: "/president/reports" },
+]
+
+const activeModuleLabel = computed(() => {
+  if (auth.canAccessAdmin) return auth.isReadOnlyAdmin ? "Consulta" : "Administración"
+  if (auth.isPresident) return "Presidencia"
+  return "Jurado"
+})
+
+const visibleAdminLinks = computed(() => {
+  if (!auth.isReadOnlyAdmin) return adminLinks
+  return adminLinks.filter((item) => item.readOnly)
+})
 
 onMounted(() => {
   if (auth.isAuthed) auth.fetchPresident()

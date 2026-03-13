@@ -23,11 +23,14 @@
       <h2 class="text-lg font-semibold">Jurados</h2>
       <div class="flex flex-wrap gap-2">
         <button class="px-3 py-2 rounded border" @click="creating=true">Crear jurado</button>
-        <button class="px-3 py-2 rounded border border-red-300 text-red-700" @click="resetAllVotes">
+        <button class="px-3 py-2 rounded border border-red-300 text-red-700 disabled:opacity-50" :disabled="!canManageSensitive" @click="resetAllVotes">
           Resetear todos los votos
         </button>
         <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="loadAll">Refrescar</button>
       </div>
+    </div>
+    <div v-if="!canManageSensitive" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      Solo `admin`, `kaking.choi@cultura.gob.do` y `soporte@cultura.gob.do` pueden resetear o eliminar jurados.
     </div>
 
     <div v-if="st.loading" class="text-gray-600">Cargando...</div>
@@ -68,8 +71,11 @@
               <div class="flex flex-wrap gap-2">
                 <button class="px-3 py-2 rounded border" @click="openEdit(j)">Editar</button>
                 <button class="px-3 py-2 rounded border" @click="openAssign(j.id, j.name)">Asignar categorías</button>
-                <button class="px-3 py-2 rounded border border-red-300 text-red-700" @click="resetVotes(j)">
+                <button class="px-3 py-2 rounded border border-red-300 text-red-700 disabled:opacity-50" :disabled="!canManageSensitive" @click="resetVotes(j)">
                   Resetear votos
+                </button>
+                <button class="px-3 py-2 rounded border border-red-500 bg-red-50 text-red-700 disabled:opacity-50" :disabled="!canManageSensitive" @click="removeJudge(j)">
+                  Eliminar
                 </button>
               </div>
             </td>
@@ -180,6 +186,16 @@
         <p v-if="assignErr" class="text-sm text-red-600 mt-2">{{ assignErr }}</p>
       </div>
     </div>
+
+    <PasswordConfirmModal
+      v-model="securityModalOpen"
+      :title="securityTitle"
+      :message="securityMessage"
+      :loading="securityLoading"
+      :error="securityError"
+      confirm-label="Autorizar"
+      @confirm="confirmSensitiveAction"
+    />
   </div>
 </template>
 
@@ -187,6 +203,7 @@
 import { computed, onMounted, reactive, ref } from "vue"
 import { useJudgesStore } from "@/stores/judges"
 import { useAuthStore } from "@/stores/auth"
+import PasswordConfirmModal from "@/components/PasswordConfirmModal.vue"
 
 const st = useJudgesStore()
 const auth = useAuthStore()
@@ -209,8 +226,15 @@ const editForm = reactive({ name: "", email: "", password: "" })
 // Estado UI local para conteos: categoryId -> judgeIds
 const uiAssignments = ref<Record<number, number[]>>({})
 const presidentActionErr = ref("")
+const securityModalOpen = ref(false)
+const securityTitle = ref("")
+const securityMessage = ref("")
+const securityError = ref("")
+const securityLoading = ref(false)
+const pendingSensitiveAction = ref<null | (() => Promise<void>)>(null)
 
 const presidentJudge = computed(() => st.judges.find((j) => j.is_president) ?? auth.president)
+const canManageSensitive = computed(() => auth.canManageSensitive)
 
 onMounted(loadAll)
 
@@ -277,23 +301,50 @@ async function clearPresident() {
 }
 
 async function resetVotes(judge: { id: number; name: string }) {
-  if (!confirm(`¿Resetear todos los votos de ${judge.name}? Esta acción limpia su historial de votos.`)) return
-  try {
-    const res = await st.resetJudgeVotes(judge.id)
-    alert(`${res.message}\nVotos reseteados: ${res.votes_reset}`)
-  } catch (e: any) {
-    alert(e?.response?.data?.message || "No se pudieron resetear los votos.")
-  }
+  if (!canManageSensitive.value) return unauthorizedSensitiveAction()
+  openSecurityModal(
+    "Confirmar reseteo de votos",
+    `Escribe tu contraseña para resetear todos los votos de ${judge.name}.`,
+    async () => {
+      const res = await st.resetJudgeVotes(judge.id)
+      alert(`${res.message}\nVotos reseteados: ${res.votes_reset}`)
+    }
+  )
 }
 
 async function resetAllVotes() {
-  if (!confirm("¿Resetear TODOS los votos del sistema? Esta acción borra todas las evaluaciones guardadas.")) return
-  try {
-    const res = await st.resetAllVotes()
-    alert(`${res.message}\nVotos reseteados: ${res.votes_reset}`)
-  } catch (e: any) {
-    alert(e?.response?.data?.message || "No se pudieron resetear todos los votos.")
-  }
+  if (!canManageSensitive.value) return unauthorizedSensitiveAction()
+  openSecurityModal(
+    "Confirmar reseteo global",
+    "Escribe tu contraseña para resetear TODOS los votos del sistema.",
+    async () => {
+      const res = await st.resetAllVotes()
+      alert(`${res.message}\nVotos reseteados: ${res.votes_reset}`)
+    }
+  )
+}
+
+function removeJudge(judge: { id: number; name: string }) {
+  if (!canManageSensitive.value) return unauthorizedSensitiveAction()
+  openSecurityModal(
+    "Confirmar eliminación de jurado",
+    `Escribe tu contraseña para eliminar al jurado ${judge.name}. Esta acción también borra sus votos y asignaciones.`,
+    async () => {
+      try {
+        const res = await st.removeJudge(judge.id)
+        alert(res.message)
+        if (auth.president?.id === judge.id) auth.president = null
+      } catch (e: any) {
+        if (e?.code === "ECONNABORTED" || String(e?.message || "").includes("timeout")) {
+          throw new Error("La eliminación del jurado tardó demasiado en responder. La API puede estar procesando muchos votos o estar bloqueada. Intenta de nuevo y, si sigue igual, hay que revisar el backend.")
+        }
+        if (e?.response?.status === 405) {
+          throw new Error("La web ya intenta borrar jurados, pero la API publicada todavía no tiene habilitado ese endpoint. Hay que desplegar el backend actualizado.")
+        }
+        throw e
+      }
+    }
+  )
 }
 
 function assignedCount(categoryId: number) {
@@ -355,5 +406,34 @@ async function saveAssign() {
   } catch (e: any) {
     assignErr.value = e?.response?.data?.message || e?.message || "Error asignando"
   }
+}
+
+function openSecurityModal(title: string, message: string, action: () => Promise<void>) {
+  securityTitle.value = title
+  securityMessage.value = message
+  securityError.value = ""
+  pendingSensitiveAction.value = action
+  securityModalOpen.value = true
+}
+
+async function confirmSensitiveAction(password: string) {
+  if (!pendingSensitiveAction.value) return
+
+  securityLoading.value = true
+  securityError.value = ""
+  try {
+    await auth.confirmPassword(password.trim())
+    await pendingSensitiveAction.value()
+    securityModalOpen.value = false
+    pendingSensitiveAction.value = null
+  } catch (e: any) {
+    securityError.value = e?.response?.data?.message || e?.response?.data?.error || e?.message || "No se pudo validar la contraseña."
+  } finally {
+    securityLoading.value = false
+  }
+}
+
+function unauthorizedSensitiveAction() {
+  alert("No tienes permiso para resetear o eliminar jurados.")
 }
 </script>

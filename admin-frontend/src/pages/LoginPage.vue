@@ -96,7 +96,8 @@ const password = ref("")
 async function onSubmit() {
   try {
     await auth.login(email.value.trim(), password.value)
-    if (auth.isAdminLike) router.push("/admin")
+    if (auth.canAccessAdmin) router.push("/admin")
+    else if (auth.isPresident) router.push("/president")
     else router.push("/judge")
   } catch {
     // El store ya expone auth.error para mostrar el mensaje en la vista.
