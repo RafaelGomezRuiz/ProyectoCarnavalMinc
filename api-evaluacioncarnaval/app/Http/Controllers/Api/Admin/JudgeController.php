@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\JudgeAssignCategoriesRequest;
 use App\Http\Requests\Admin\JudgeStoreRequest;
 use App\Http\Requests\Admin\JudgeUpdateRequest;
 use App\Models\Criterion;
+use App\Models\Category;
 use App\Models\JudgeAssignment;
 use App\Models\PresidentTieBreak;
 use App\Models\Troupe;
@@ -25,6 +26,108 @@ class JudgeController extends Controller
             ->orderByDesc('is_president')
             ->orderBy('name')
             ->get(['id','name','email','role','is_president']);
+    }
+
+    public function votingProgress()
+    {
+        $categories = Category::query()
+            ->orderBy('name')
+            ->get(['id', 'name', 'is_closed']);
+
+        $payload = $categories->map(function (Category $category) {
+            $troupes = Troupe::query()
+                ->where('category_id', $category->id)
+                ->orderBy('parade_number')
+                ->get(['id', 'name', 'parade_number']);
+
+            $judges = JudgeAssignment::query()
+                ->select([
+                    'users.id',
+                    'users.name',
+                    'users.email',
+                    'users.is_president',
+                ])
+                ->join('users', 'users.id', '=', 'judge_assignments.user_id')
+                ->where('judge_assignments.category_id', $category->id)
+                ->orderByDesc('users.is_president')
+                ->orderBy('users.name')
+                ->get();
+
+            $troupeIds = $troupes->pluck('id');
+            $judgeIds = $judges->pluck('id');
+
+            $pairs = Vote::query()
+                ->select(['judge_id', 'troupe_id'])
+                ->whereIn('judge_id', $judgeIds)
+                ->whereIn('troupe_id', $troupeIds)
+                ->distinct()
+                ->get();
+
+            $pairSet = [];
+            foreach ($pairs as $p) {
+                $pairSet[(int) $p->judge_id . '-' . (int) $p->troupe_id] = true;
+            }
+
+            $troupeStatus = $troupes->map(function ($troupe) use ($judges, $pairSet) {
+                $votedJudgeIds = [];
+                $missingJudgeIds = [];
+                foreach ($judges as $judge) {
+                    $key = (int) $judge->id . '-' . (int) $troupe->id;
+                    if (isset($pairSet[$key])) {
+                        $votedJudgeIds[] = (int) $judge->id;
+                    } else {
+                        $missingJudgeIds[] = (int) $judge->id;
+                    }
+                }
+
+                return [
+                    'troupe_id' => (int) $troupe->id,
+                    'troupe_name' => $troupe->name,
+                    'parade_number' => (int) $troupe->parade_number,
+                    'voted_judge_ids' => $votedJudgeIds,
+                    'missing_judge_ids' => $missingJudgeIds,
+                ];
+            })->values();
+
+            $judgeProgress = $judges->map(function ($judge) use ($troupeIds, $pairSet) {
+                $votedCount = 0;
+                foreach ($troupeIds as $troupeId) {
+                    $key = (int) $judge->id . '-' . (int) $troupeId;
+                    if (isset($pairSet[$key])) {
+                        $votedCount++;
+                    }
+                }
+
+                $assignedCount = $troupeIds->count();
+                return [
+                    'judge_id' => (int) $judge->id,
+                    'judge_name' => $judge->name,
+                    'judge_email' => $judge->email,
+                    'is_president' => (bool) $judge->is_president,
+                    'assigned_troupes' => $assignedCount,
+                    'voted_troupes' => $votedCount,
+                    'pending_troupes' => max(0, $assignedCount - $votedCount),
+                ];
+            })->values();
+
+            $expected = $troupeIds->count() * $judgeIds->count();
+            $actual = count($pairSet);
+
+            return [
+                'category_id' => (int) $category->id,
+                'category_name' => $category->name,
+                'is_closed' => (bool) $category->is_closed,
+                'expected_pairs' => $expected,
+                'actual_pairs' => $actual,
+                'pending_pairs' => max(0, $expected - $actual),
+                'judges' => $judgeProgress,
+                'troupes' => $troupeStatus,
+            ];
+        })->values();
+
+        return response()->json([
+            'categories' => $payload,
+        ]);
     }
 
     public function store(JudgeStoreRequest $request)

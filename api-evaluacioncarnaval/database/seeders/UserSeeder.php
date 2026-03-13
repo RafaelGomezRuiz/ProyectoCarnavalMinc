@@ -7,6 +7,7 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class UserSeeder extends Seeder
 {
@@ -25,21 +26,20 @@ class UserSeeder extends Seeder
         );
 
         $judges = [
-            'Luisa Mateo Dicló',
-            'Carlos Andújar',
             'Ana María Henríquez',
-            'Henry Brito',
-            'Edis Sánchez',
-            'Soraya Aracena',
             'Awilda Reyes',
-            'Manuela Féliz',
-            'Jonathan De Oleo',
+            'Carlos Andújar',
+            'Edis Sánchez',
             'Franklin Soto',
-            'Pedro Julio Quezada',
+            'Henry Brito',
+            'Luisa Mateo',
             'Manuel Guillén',
+            'Manuela Féliz',
             'Maritza Reyes',
             'Mauricio Salomón',
-            'José Pérez',
+            'Pedro Julio Quezada',
+            'Soraya Aracena',
+            'Jonathan De Oleo',
         ];
 
         foreach ($judges as $index => $judgeName) {
@@ -66,6 +66,23 @@ class UserSeeder extends Seeder
                 ]
             );
         }
+
+        $judgeEmails = collect($judges)
+            ->map(fn (string $judgeName) => $this->judgeEmailFromName($judgeName))
+            ->values();
+
+        User::query()
+            ->where('role', User::ROL_JUDGE)
+            ->whereNotIn('email', $judgeEmails)
+            ->delete();
+
+        User::query()
+            ->where('role', User::ROL_JUDGE)
+            ->update(['is_president' => false]);
+
+        User::query()
+            ->where('email', $this->judgeEmailFromName('Jonathan De Oleo'))
+            ->update(['is_president' => true]);
 
         User::updateOrCreate(
             ['email' => 'soporte@cultura.gob.do'],

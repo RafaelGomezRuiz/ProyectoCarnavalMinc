@@ -69,6 +69,7 @@ Route::get('/health', function () {
             Route::apiResource('criteria', CriterionController::class);
 
             Route::get('/judges', [JudgeController::class, 'index']);
+            Route::get('/judges/voting-progress', [JudgeController::class, 'votingProgress']);
             Route::post('/judges', [JudgeController::class, 'store']);
             Route::put('/judges/{judge}', [JudgeController::class, 'update']);
             Route::patch('/judges/{judge}', [JudgeController::class, 'update']);
