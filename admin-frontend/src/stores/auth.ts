@@ -27,6 +27,7 @@ export const useAuthStore = defineStore("auth", {
       const email = String(s.user?.email || "").toLowerCase()
       return s.user?.role === "admin" || SENSITIVE_ACTION_EMAILS.includes(email)
     },
+    canCloseAllCategories: (s) => s.user?.role === "admin" || s.user?.role === "supervisor",
     isReadOnlyAdmin: (s) => {
       const email = String(s.user?.email || "").toLowerCase()
       return s.user?.role === "supervisor" && !SENSITIVE_ACTION_EMAILS.includes(email)

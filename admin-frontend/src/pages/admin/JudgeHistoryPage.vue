@@ -19,7 +19,6 @@
           <h3 class="font-semibold text-slate-900">Estado de votación</h3>
           <p class="text-sm text-slate-600">Resumen por categoría, jurado y comparsa.</p>
         </div>
-        <span class="text-xs text-slate-500">Actualización automática cada 5 segundos</span>
       </div>
 
       <div v-if="progressLoading" class="mt-4 text-sm text-slate-600">Cargando progreso...</div>
@@ -145,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue"
+import { onMounted, ref, watch } from "vue"
 import http from "@/api/http"
 
 type Judge = { id: number; name: string; email: string; is_president?: boolean }
@@ -203,19 +202,10 @@ const progressLoading = ref(false)
 const historyLoading = ref(false)
 const progressError = ref("")
 const historyError = ref("")
-let refreshTimer: ReturnType<typeof setInterval> | null = null
 
 onMounted(async () => {
   await Promise.all([loadMeta(), loadProgress()])
   await loadHistory()
-  refreshTimer = setInterval(() => {
-    void loadProgress()
-    void loadHistory(false)
-  }, 5000)
-})
-
-onUnmounted(() => {
-  if (refreshTimer) clearInterval(refreshTimer)
 })
 
 watch([selectedJudgeId, selectedCategoryId], async () => {

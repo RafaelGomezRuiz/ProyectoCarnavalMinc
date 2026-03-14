@@ -4,7 +4,7 @@
       <h2 class="text-lg font-semibold">Categorías</h2>
       <div class="flex flex-wrap gap-2">
         <button class="px-3 py-2 rounded border" @click="creating=true">Nueva categoría</button>
-        <button class="px-3 py-2 rounded border border-red-300 text-red-700 disabled:opacity-50" :disabled="!canManageSensitive" @click="closeAll">
+        <button class="px-3 py-2 rounded border border-red-300 text-red-700 disabled:opacity-50" :disabled="!canCloseAllCategories" @click="closeAll">
           Cerrar todas
         </button>
         <button class="px-3 py-2 rounded border border-emerald-300 text-emerald-700 disabled:opacity-50" :disabled="!canManageSensitive" @click="openAll">
@@ -13,8 +13,9 @@
         <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="st.fetchAll">Refrescar</button>
       </div>
     </div>
-    <div v-if="!canManageSensitive" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      Solo `admin`, `kaking.choi@cultura.gob.do` y `soporte@cultura.gob.do` pueden cerrar, abrir o eliminar categorías.
+    <div v-if="!canManageSensitive || !canCloseAllCategories" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      Solo `admin`, `kaking.choi@cultura.gob.do` y `soporte@cultura.gob.do` pueden editar categorías.
+      Los supervisores también pueden usar `Cerrar todas`.
     </div>
 
     <div v-if="creating" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-30">
@@ -245,6 +246,7 @@ const securityError = ref("")
 const securityLoading = ref(false)
 const pendingSensitiveAction = ref<null | (() => Promise<void>)>(null)
 const canManageSensitive = computed(() => auth.canManageSensitive)
+const canCloseAllCategories = computed(() => auth.canCloseAllCategories)
 
 onMounted(async () => {
   await Promise.all([st.fetchAll(), provinces.fetchAll()])
@@ -311,7 +313,7 @@ async function showRanking(c: any) {
 }
 
 async function closeAll() {
-  if (!canManageSensitive.value) return unauthorizedSensitiveAction()
+  if (!canCloseAllCategories.value) return unauthorizedCloseAll()
   openSecurityModal(
     "Confirmar cierre masivo",
     "Escribe tu contraseña para cerrar todas las categorías abiertas.",
@@ -403,5 +405,9 @@ async function confirmSensitiveAction(password: string) {
 
 function unauthorizedSensitiveAction() {
   alert("No tienes permiso para cerrar, abrir o eliminar categorías.")
+}
+
+function unauthorizedCloseAll() {
+  alert("No tienes permiso para cerrar todas las categorías.")
 }
 </script>
