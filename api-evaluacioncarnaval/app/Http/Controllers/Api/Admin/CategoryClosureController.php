@@ -132,12 +132,21 @@ class CategoryClosureController extends Controller
 
     private function validateClosureRequirements(Category $category): ?array
     {
-        $judgeCount = JudgeAssignment::where('category_id', $category->id)->count();
-        if ($judgeCount !== 3) {
-            return ['message' => "La categoría debe tener exactamente 3 jurados asignados. Tiene: {$judgeCount}"];
+        $regularJudgeCount = JudgeAssignment::query()
+            ->join('users', 'users.id', '=', 'judge_assignments.user_id')
+            ->where('judge_assignments.category_id', $category->id)
+            ->where('users.role', 'judge')
+            ->where('users.is_president', false)
+            ->count();
+
+        if ($regularJudgeCount !== 3) {
+            return ['message' => "La categoría debe tener exactamente 3 jurados regulares asignados. Tiene: {$regularJudgeCount}"];
         }
 
         $criteriaCount = Criterion::where('category_id', $category->id)->count();
+        if ($criteriaCount < 1) {
+            $criteriaCount = Criterion::whereNull('category_id')->count();
+        }
         if ($criteriaCount < 1) {
             return ['message' => 'No hay criterios configurados.'];
         }

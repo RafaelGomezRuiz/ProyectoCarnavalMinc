@@ -39,6 +39,12 @@ class CarnavalCatalogSeeder extends Seeder
 
     private function seedCategories(): array
     {
+        Criterion::query()->whereNull('category_id')->delete();
+        Criterion::query()->create([
+            'name' => 'Visión global',
+            'category_id' => null,
+        ]);
+
         $names = [
             'Personaje Individual',
             'Individual de Fantasía',
