@@ -40,6 +40,7 @@ const router = createRouter({
         { path: "assignments", component: AssignmentsOverviewPage, meta: { readOnlyAdmin: true } },
         { path: "judge-history", component: JudgeHistoryPage, meta: { readOnlyAdmin: true } },
         { path: "results", component: ResultsPage, meta: { readOnlyAdmin: true } },
+        { path: "tie-breaks", component: PresidentTieBreaksPage, meta: { readOnlyAdmin: true } },
         { path: "timer", component: TimerPage },
       ],
     },

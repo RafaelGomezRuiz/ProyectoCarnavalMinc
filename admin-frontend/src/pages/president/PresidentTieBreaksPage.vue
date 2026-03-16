@@ -77,6 +77,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
 import http from "@/api/http"
+import { useAuthStore } from "@/stores/auth"
 
 type TieTroupe = {
   troupe_id: number
@@ -109,8 +110,10 @@ const enabled = ref(false)
 const blockedMessage = ref("")
 const categoryTies = ref<CategoryTie[]>([])
 const globalTies = ref<TieGroup[]>([])
+const auth = useAuthStore()
 
 const hasTies = computed(() => categoryTies.value.some((x) => x.ties.length > 0) || globalTies.value.length > 0)
+const tieBreakBasePath = computed(() => (auth.canAccessAdmin ? "/admin/tie-breaks" : "/judge/president/tie-breaks"))
 
 onMounted(load)
 
@@ -118,7 +121,7 @@ async function load() {
   loading.value = true
   error.value = ""
   try {
-    const { data } = await http.get("/judge/president/tie-breaks")
+    const { data } = await http.get(tieBreakBasePath.value)
     enabled.value = !!data?.enabled
     blockedMessage.value = data?.message || ""
     categoryTies.value = data?.category_ties || []
@@ -138,7 +141,7 @@ async function resolveTie(tie: TieGroup, troupeId: number) {
   savingKey.value = tieKey(tie)
   error.value = ""
   try {
-    await http.post("/judge/president/tie-breaks/resolve", {
+    await http.post(`${tieBreakBasePath.value}/resolve`, {
       scope: tie.scope,
       category_id: tie.category_id,
       score: tie.score,

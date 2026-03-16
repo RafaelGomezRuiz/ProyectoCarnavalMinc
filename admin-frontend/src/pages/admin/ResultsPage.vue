@@ -21,11 +21,35 @@
             </option>
           </select>
 
+          <select
+            v-model="sortOrder"
+            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-100"
+          >
+            <option value="desc">Mayor puntaje primero</option>
+            <option value="asc">Menor puntaje primero</option>
+          </select>
+
+          <select
+            v-model.number="topLimit"
+            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-100"
+          >
+            <option :value="10">Top 10</option>
+            <option :value="20">Top 20</option>
+            <option :value="0">All</option>
+          </select>
+
           <button
             class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm disabled:opacity-50"
             @click="reload"
           >
             Cargar datos
+          </button>
+          <button
+            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm disabled:opacity-50"
+            :disabled="!ranking.length"
+            @click="printCurrentView"
+          >
+            Imprimir
           </button>
         </div>
       </div>
@@ -56,6 +80,12 @@
         <span v-if="activeCategoryName" class="rounded-full bg-blue-100 px-3 py-1 font-medium text-blue-800">
           {{ activeCategoryName }}
         </span>
+        <span class="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
+          {{ sortOrder === "desc" ? "Orden: mayor a menor" : "Orden: menor a mayor" }}
+        </span>
+        <span class="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
+          {{ topLimit > 0 ? `Top ${topLimit}` : "Top: todos" }}
+        </span>
         <span
           v-if="st.category && st.category.is_closed !== null"
           class="rounded-full px-3 py-1 font-medium"
@@ -72,7 +102,7 @@
     <template v-if="ranking.length">
       <section class="panel-surface p-5">
         <h3 class="text-sm font-semibold text-slate-900">Acciones de reportes</h3>
-        <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
           <div class="rounded-xl border border-slate-200 bg-white p-3">
             <p class="text-sm font-medium text-slate-900">Ranking consolidado</p>
             <div class="mt-2 flex gap-2">
@@ -107,6 +137,12 @@
                 {{ showPerJudgeReport ? "Ocultar" : "Ver" }}
               </button>
               <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportPerJudgePDF">Descargar</button>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-3">
+            <p class="text-sm font-medium text-slate-900">Reporte de mascara</p>
+            <div class="mt-2 flex gap-2">
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportMaskReportPDF">Descargar PDF</button>
             </div>
           </div>
         </div>
@@ -543,6 +579,8 @@ const categories = useCategoriesStore()
 const st = useResultsStore()
 
 const categoryId = ref<number>(0)
+const sortOrder = ref<"asc" | "desc">("desc")
+const topLimit = ref<number>(10)
 const expandedJudgeIds = ref<number[]>([])
 const showRankingReport = ref(true)
 const showWinnersReport = ref(true)
@@ -555,13 +593,29 @@ onMounted(async () => {
   await reload()
 })
 
-const ranking = computed<any[]>(() => st.ranking || [])
+const fullRanking = computed<any[]>(() => st.ranking || [])
+const ranking = computed<any[]>(() => {
+  const rows = fullRanking.value.slice()
+  rows.sort((a: any, b: any) => {
+    const diff = sortOrder.value === "desc"
+      ? Number(b.total_score || 0) - Number(a.total_score || 0)
+      : Number(a.total_score || 0) - Number(b.total_score || 0)
+
+    if (diff !== 0) return diff
+    return String(a.troupe_name || "").localeCompare(String(b.troupe_name || ""))
+  })
+
+  return topLimit.value > 0 ? rows.slice(0, topLimit.value) : rows
+})
 const perJudge = computed<any[]>(() => st.perJudge || [])
 const selectedCategory = computed(() => categories.items.find((c) => c.id === categoryId.value) || null)
 const activeCategoryName = computed(() => {
   if (categoryId.value === 0) return "Todas las categorías"
   return selectedCategory.value?.name || st.category?.name || ""
 })
+const activeOrderLabel = computed(() => (sortOrder.value === "desc" ? "Mayor puntaje primero" : "Menor puntaje primero"))
+const activeTopLabel = computed(() => (topLimit.value > 0 ? `Top ${topLimit.value}` : "All"))
+const filterSummary = computed(() => `${activeCategoryName.value || "Todas las categorías"} | ${activeOrderLabel.value} | ${activeTopLabel.value}`)
 
 const summary = computed(() => {
   const rows = ranking.value
@@ -769,7 +823,7 @@ async function reload() {
 }
 
 function exportPDF() {
-  const rows = ranking.value
+  const rows = fullRanking.value
   if (!rows.length) return
 
   const doc = new jsPDF({ unit: "pt", format: "a4" })
@@ -780,7 +834,7 @@ function exportPDF() {
   doc.text("Reporte de Premiacion Carnaval", 40, 40)
   doc.setFontSize(10)
   doc.text(`Generado: ${generatedAt}`, 40, 58)
-  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, 40, 72)
+  doc.text(`Filtro: ${filterSummary.value}`, 40, 72)
 
   const grouped = new Map<string, any[]>()
   rows.forEach((r: any) => {
@@ -847,7 +901,7 @@ function exportPDF() {
 }
 
 function exportWinnersListPDF() {
-  const rows = ranking.value
+  const rows = fullRanking.value
   if (!rows.length) return
 
   const doc = new jsPDF({ unit: "pt", format: "a4" })
@@ -882,7 +936,7 @@ function exportWinnersListPDF() {
   doc.setFont("helvetica", "normal")
   doc.text(`Generado: ${generatedAt}`, pageWidth / 2, y, { align: "center" })
   y += 12
-  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, pageWidth / 2, y, { align: "center" })
+  doc.text(`Filtro: ${filterSummary.value}`, pageWidth / 2, y, { align: "center" })
   y += 20
 
   const drawTableHeader = () => {
@@ -1001,7 +1055,10 @@ async function exportCategoryWinnersPDF() {
     return
   }
 
-  await st.fetchCategoryResults(categoryId.value)
+  await st.fetchCategoryResults(categoryId.value, {
+    order: sortOrder.value,
+    top: topLimit.value > 0 ? topLimit.value : null,
+  })
   if (st.error) {
     alert(st.error)
     return
@@ -1111,16 +1168,16 @@ async function exportCategoryWinnersPDF() {
 }
 
 function exportRankingPDF() {
-  if (!ranking.value.length) return
+  if (!fullRanking.value.length) return
   const doc = new jsPDF({ unit: "pt", format: "a4" })
   const generatedAt = new Date().toLocaleString()
   doc.setFontSize(14)
   doc.text("Ranking consolidado", 40, 40)
   doc.setFontSize(10)
   doc.text(`Generado: ${generatedAt}`, 40, 58)
-  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, 40, 72)
+  doc.text(`Filtro: ${filterSummary.value}`, 40, 72)
 
-  const body = ranking.value.map((r: any, idx: number) => [
+  const body = fullRanking.value.map((r: any, idx: number) => [
     String(idx + 1),
     String(r.parade_number ?? ""),
     String(r.troupe_name ?? "-"),
@@ -1143,16 +1200,37 @@ function exportRankingPDF() {
 }
 
 function exportJudgeMatrixPDF() {
-  if (!judgeMatrixRows.value.length) return
+  if (!perJudge.value.length || !fullRanking.value.length) return
   const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" })
   const generatedAt = new Date().toLocaleString()
-  const judgeNames = judgeMatrixRows.value[0]?.judge_scores.map((j) => j.judge_name) || []
+  const allJudgeMatrixRows = fullRanking.value.map((row: any) => {
+    const scoreMap = new Map<string, number>()
+    perJudge.value.forEach((judge: any) => {
+      const judgeId = Number(judge.judge_id)
+      ;(judge.rows || []).forEach((judgeRow: any) => {
+        scoreMap.set(`${Number(judgeRow.troupe_id)}__${judgeId}`, Number(judgeRow.total || 0))
+      })
+    })
+
+    return {
+      category_name: String(row.category_name || ""),
+      parade_number: row.parade_number ?? "",
+      troupe_name: String(row.troupe_name || "-"),
+      total_score: Number(row.total_score || 0),
+      judge_scores: judgeColumns.value.map((judge) => ({
+        judge_name: judge.judge_name,
+        score: Number(scoreMap.get(`${Number(row.troupe_id)}__${judge.judge_id}`) || 0),
+      })),
+    }
+  })
+
+  const judgeNames = allJudgeMatrixRows[0]?.judge_scores.map((j) => j.judge_name) || []
 
   doc.setFontSize(14)
   doc.text("Reporte por categoria y jurado", 40, 40)
   doc.setFontSize(10)
   doc.text(`Generado: ${generatedAt}`, 40, 58)
-  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, 40, 72)
+  doc.text(`Filtro: ${filterSummary.value}`, 40, 72)
 
   const head = [
     ...(categoryId.value === 0 ? ["CATEGORIA"] : []),
@@ -1161,7 +1239,7 @@ function exportJudgeMatrixPDF() {
     ...judgeNames,
     "TOTAL",
   ]
-  const body = judgeMatrixRows.value.map((row) => [
+  const body = allJudgeMatrixRows.map((row) => [
     ...(categoryId.value === 0 ? [String(row.category_name || "-")] : []),
     String(row.parade_number ?? ""),
     String(row.troupe_name || "-"),
@@ -1190,7 +1268,7 @@ function exportPerJudgePDF() {
   doc.text("Detalle por jurado", 40, 40)
   doc.setFontSize(10)
   doc.text(`Generado: ${generatedAt}`, 40, 58)
-  doc.text(`Filtro: ${activeCategoryName.value || "Todas las categorias"}`, 40, 72)
+  doc.text(`Filtro: ${filterSummary.value}`, 40, 72)
 
   const body: string[][] = []
   perJudge.value.forEach((judge: any) => {
@@ -1221,5 +1299,86 @@ function exportPerJudgePDF() {
 
   const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
   doc.save(`detalle_jurados_${suffix}.pdf`)
+}
+
+function exportMaskReportPDF() {
+  const doc = new jsPDF({ unit: "pt", format: "a4" })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const generatedAt = new Date().toLocaleString()
+
+  const marginX = 40
+  const rightX = pageWidth - marginX
+  const colLabelX = marginX + 130
+  const colProvinceX = marginX + 190
+  const colMaskX = marginX + 325
+  const rowHeight = 20
+  const colorSoftGreen = [198, 224, 180] as const
+  const colorText = [15, 23, 42] as const
+  const eventYear = new Date().getFullYear()
+
+  let y = 42
+  doc.setTextColor(...colorText)
+  doc.setFontSize(14)
+  doc.setFont("helvetica", "bold")
+  doc.text("Departamento de Folklore (DINAFOLK)", pageWidth / 2, y, { align: "center" })
+  y += 22
+  doc.setFontSize(11)
+  doc.text(`DESFILE NACIONAL DE CARNAVAL ${eventYear}`, pageWidth / 2, y, { align: "center" })
+  y += 16
+  doc.setFontSize(15)
+  doc.text("LISTA DE GANADORES DE MASCARA", pageWidth / 2, y, { align: "center" })
+  y += 18
+  doc.setFontSize(10)
+  doc.setFont("helvetica", "normal")
+  doc.text(`Generado: ${generatedAt}`, pageWidth / 2, y, { align: "center" })
+  y += 20
+
+  doc.setFillColor(...colorSoftGreen)
+  doc.rect(colProvinceX - 8, y - 10, rightX - (colProvinceX - 8), 20, "F")
+  doc.setFontSize(10)
+  doc.setFont("helvetica", "bold")
+  doc.text("Provincia", colProvinceX, y + 4)
+  doc.text("Mascara", colMaskX, y + 4)
+  y += 18
+
+  const winners = [
+    ["1er Lugar", "Santiago", "Un Caballo Lechon en Heno"],
+    ["2do Lugar", "La Vega", "Diablo Real"],
+    ["3er Lugar", "San Juan", "Las 21 Divisiones"],
+  ] as const
+
+  doc.setFontSize(11)
+  winners.forEach(([label, province, mask]) => {
+    doc.setFont("helvetica", "bold")
+    doc.text(label, colLabelX, y + 4)
+    doc.setFont("helvetica", "normal")
+    doc.text(province, colProvinceX, y + 4)
+    doc.text(mask, colMaskX, y + 4, { maxWidth: rightX - colMaskX })
+    y += rowHeight
+  })
+
+  const footerY = Math.max(y + 70, pageHeight - 110)
+  const signatures = ["Ana Maria Henriquez", "Awilda Reyes", "Edis Sanchez"]
+  const blockW = 150
+  const gap = (pageWidth - marginX * 2 - blockW * signatures.length) / 2
+
+  signatures.forEach((name, idx) => {
+    const x = marginX + idx * (blockW + gap)
+    doc.setDrawColor(31, 41, 55)
+    doc.setLineWidth(1.2)
+    doc.line(x, footerY, x + blockW, footerY)
+    doc.setFont("helvetica", "bold")
+    doc.setFontSize(11)
+    doc.text(name, x + blockW / 2, footerY + 16, { align: "center", maxWidth: blockW - 8 })
+    doc.setFont("helvetica", "normal")
+    doc.text("Jurado", x + blockW / 2, footerY + 32, { align: "center" })
+  })
+
+  doc.save("reporte_mascara.pdf")
+}
+
+function printCurrentView() {
+  window.print()
 }
 </script>

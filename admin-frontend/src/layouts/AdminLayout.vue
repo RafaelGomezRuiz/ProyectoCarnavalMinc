@@ -109,6 +109,7 @@ const adminLinks = [
   { label: "Asignaciones", to: "/admin/assignments", readOnly: true },
   { label: "Historial jurados", to: "/admin/judge-history", readOnly: true },
   { label: "Resultados", to: "/admin/results", readOnly: true },
+  { label: "Desempates", to: "/admin/tie-breaks", readOnly: true },
   { label: "Cronómetro", to: "/admin/timer", readOnly: false },
 ]
 

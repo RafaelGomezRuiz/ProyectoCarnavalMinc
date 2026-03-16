@@ -27,6 +27,61 @@
       </div>
 
       <div v-else class="mt-4 space-y-4">
+        <div class="grid gap-4 xl:grid-cols-2">
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-semibold text-slate-900">Categorías abiertas</p>
+                <p class="text-xs text-slate-600">Categorías que todavía no han sido cerradas.</p>
+              </div>
+              <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                {{ openCategories.length }}
+              </span>
+            </div>
+
+            <div class="mt-3 space-y-2">
+              <div
+                v-for="category in openCategories"
+                :key="`open-${category.category_id}`"
+                class="rounded-xl border border-amber-200 bg-white px-3 py-2"
+              >
+                <p class="text-sm font-medium text-slate-900">{{ category.category_name }}</p>
+                <p class="text-xs text-slate-600">
+                  Pendientes: {{ category.pending_pairs }} de {{ category.expected_pairs }}
+                </p>
+              </div>
+              <p v-if="!openCategories.length" class="text-sm text-slate-600">No hay categorías abiertas.</p>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-semibold text-slate-900">Jurados con votos pendientes</p>
+                <p class="text-xs text-slate-600">Identifica quién no ha terminado de votar por categoría.</p>
+              </div>
+              <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                {{ judgesWithPendingVotes.length }}
+              </span>
+            </div>
+
+            <div class="mt-3 space-y-2">
+              <div
+                v-for="row in judgesWithPendingVotes"
+                :key="`pending-${row.category_id}-${row.judge_id}`"
+                class="rounded-xl border border-red-200 bg-white px-3 py-2"
+              >
+                <p class="text-sm font-medium text-slate-900">{{ row.judge_name }}</p>
+                <p class="mt-1 text-xs text-slate-600">
+                  {{ row.category_name }}:
+                  {{ row.missing_troupe_names.length ? row.missing_troupe_names.join(", ") : "Ninguna" }}
+                </p>
+              </div>
+              <p v-if="!judgesWithPendingVotes.length" class="text-sm text-slate-600">No hay jurados con votos pendientes.</p>
+            </div>
+          </div>
+        </div>
+
         <div v-for="category in progressCategories" :key="category.category_id" class="rounded-2xl border border-slate-200 bg-white p-4">
           <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -144,7 +199,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import http from "@/api/http"
 
 type Judge = { id: number; name: string; email: string; is_president?: boolean }
@@ -192,6 +247,12 @@ type CategoryProgress = {
   troupes: TroupeStatus[]
 }
 
+type PendingJudgeRow = JudgeProgress & {
+  category_id: number
+  category_name: string
+  missing_troupe_names: string[]
+}
+
 const judges = ref<Judge[]>([])
 const categories = ref<Category[]>([])
 const selectedJudgeId = ref(0)
@@ -202,6 +263,28 @@ const progressLoading = ref(false)
 const historyLoading = ref(false)
 const progressError = ref("")
 const historyError = ref("")
+
+const openCategories = computed(() => progressCategories.value.filter((category) => !category.is_closed))
+
+const judgesWithPendingVotes = computed<PendingJudgeRow[]>(() =>
+  progressCategories.value
+    .flatMap((category) =>
+      category.judges
+        .filter((judge) => judge.pending_troupes > 0)
+        .map((judge) => ({
+          ...judge,
+          category_id: category.category_id,
+          category_name: category.category_name,
+          missing_troupe_names: category.troupes
+            .filter((troupe) => troupe.missing_judge_ids.includes(judge.judge_id))
+            .map((troupe) => `#${troupe.parade_number} ${troupe.troupe_name}`),
+        }))
+    )
+    .sort((a, b) => {
+      if (b.pending_troupes !== a.pending_troupes) return b.pending_troupes - a.pending_troupes
+      return a.judge_name.localeCompare(b.judge_name)
+    })
+)
 
 onMounted(async () => {
   await Promise.all([loadMeta(), loadProgress()])
@@ -218,7 +301,7 @@ async function refreshAll() {
 
 async function loadMeta() {
   const [judgeRes, categoryRes] = await Promise.all([http.get("/admin/judges"), http.get("/admin/categories")])
-  judges.value = judgeRes.data || []
+  judges.value = (judgeRes.data || []).filter((judge: any) => String(judge.name || "").toLowerCase() !== "jonathan")
   categories.value = (categoryRes.data || []).map((item: any) => ({ id: Number(item.id), name: String(item.name || "") }))
 }
 
