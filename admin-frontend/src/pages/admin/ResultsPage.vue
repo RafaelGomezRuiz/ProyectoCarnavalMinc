@@ -102,7 +102,7 @@
     <template v-if="ranking.length">
       <section class="panel-surface p-5">
         <h3 class="text-sm font-semibold text-slate-900">Acciones de reportes</h3>
-        <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
           <div class="rounded-xl border border-slate-200 bg-white p-3">
             <p class="text-sm font-medium text-slate-900">Ranking consolidado</p>
             <div class="mt-2 flex gap-2">
@@ -145,6 +145,12 @@
               <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportMaskReportPDF">Descargar PDF</button>
             </div>
           </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-3">
+            <p class="text-sm font-medium text-slate-900">Gran Premio</p>
+            <div class="mt-2 flex gap-2">
+              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportGrandPrizePDF">Descargar PDF</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -185,7 +191,7 @@
             >
               <p class="text-xs font-semibold uppercase tracking-[0.14em]" :class="slot.textClass">{{ slot.label }}</p>
               <div v-if="slot.item" class="mt-3">
-                <p class="text-sm text-slate-500">#{{ slot.item.parade_number }}</p>
+                <p class="text-sm text-slate-500">#{{ displayParadeNumber(slot.item.parade_number) }}</p>
                 <p class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-slate-900">{{ slot.item.troupe_name }}</p>
                 <p class="mt-2 text-xl font-bold text-slate-900">{{ slot.item.total_score }}</p>
               </div>
@@ -252,7 +258,7 @@
                       {{ idx + 1 }}
                     </span>
                   </td>
-                  <td class="p-3 text-slate-700">{{ r.parade_number }}</td>
+                  <td class="p-3 text-slate-700">{{ displayParadeNumber(r.parade_number) }}</td>
                   <td class="p-3 font-medium text-slate-900">{{ r.troupe_name }}</td>
                   <td class="p-3 text-slate-700">{{ r.category_name || "-" }}</td>
                   <td class="p-3 font-semibold text-slate-900">{{ r.total_score }}</td>
@@ -382,7 +388,7 @@
               >
                 <div class="min-w-0">
                   <div class="font-medium text-slate-900">#{{ idx + 1 }} · {{ row.troupe_name }}</div>
-                  <div class="text-xs text-slate-500">Desfile #{{ row.parade_number }}</div>
+                  <div class="text-xs text-slate-500">Desfile #{{ displayParadeNumber(row.parade_number) }}</div>
                 </div>
                 <div class="text-right">
                   <div class="font-semibold text-slate-900">{{ row.total_score }}</div>
@@ -473,7 +479,7 @@
                 class="border-t border-slate-100"
               >
                 <td v-if="categoryId === 0" class="p-2.5 text-slate-900">{{ row.category_name || "-" }}</td>
-                <td class="p-2.5 text-slate-900">{{ row.parade_number }}</td>
+                <td class="p-2.5 text-slate-900">{{ displayParadeNumber(row.parade_number) }}</td>
                 <td class="p-2.5 font-medium text-slate-900">{{ row.troupe_name }}</td>
                 <td
                   v-for="j in row.judge_scores"
@@ -571,12 +577,14 @@
 import { computed, onMounted, ref } from "vue"
 import { useCategoriesStore } from "@/stores/categories"
 import { useResultsStore } from "@/stores/results"
+import { useAuthStore } from "@/stores/auth"
 import http from "@/api/http"
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
 
 const categories = useCategoriesStore()
 const st = useResultsStore()
+const auth = useAuthStore()
 
 const categoryId = ref<number>(0)
 const sortOrder = ref<"asc" | "desc">("desc")
@@ -675,9 +683,9 @@ const winnersPreviewRows = computed(() => {
         .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
       return {
         category_name,
-        first: ordered[0] ? `#${ordered[0].parade_number} ${ordered[0].troupe_name}` : "-",
-        second: ordered[1] ? `#${ordered[1].parade_number} ${ordered[1].troupe_name}` : "-",
-        third: ordered[2] ? `#${ordered[2].parade_number} ${ordered[2].troupe_name}` : "-",
+        first: ordered[0] ? `#${displayParadeNumber(ordered[0].parade_number)} ${ordered[0].troupe_name}` : "-",
+        second: ordered[1] ? `#${displayParadeNumber(ordered[1].parade_number)} ${ordered[1].troupe_name}` : "-",
+        third: ordered[2] ? `#${displayParadeNumber(ordered[2].parade_number)} ${ordered[2].troupe_name}` : "-",
       }
     })
     .sort((a, b) => a.category_name.localeCompare(b.category_name))
@@ -707,6 +715,83 @@ const allExpanded = computed(() => {
   return perJudge.value.every((j) => expandedJudgeIds.value.includes(j.judge_id))
 })
 
+const signatureNames = computed(() =>
+  Array.from(new Set([
+    ...perJudge.value.map((j: any) => String(j.judge_name || "").trim()).filter(Boolean),
+    String(auth.president?.name || "").trim(),
+  ].filter(Boolean)))
+)
+
+function signatureRoleLabel(name: string) {
+  return String(auth.president?.name || "").trim() === String(name || "").trim()
+    ? "Presidente del Jurado"
+    : "Jurado"
+}
+
+function drawSignatureBlocks(
+  doc: jsPDF,
+  names: string[],
+  startY: number,
+  marginX: number,
+  rightX: number,
+  minBottom = 120,
+  options: { maxCols?: number; gap?: number; rowGap?: number; nameOffset?: number; roleOffset?: number } = {}
+) {
+  const cols = Math.min(options.maxCols ?? 3, names.length)
+  const gap = options.gap ?? 22
+  const blockW = (rightX - marginX - gap * (cols - 1)) / cols
+  const rowGap = options.rowGap ?? 90
+  const totalRows = Math.ceil(names.length / cols)
+  const signaturesHeight = totalRows * rowGap
+  const pageHeight = doc.internal.pageSize.getHeight()
+  let y = Math.max(startY, pageHeight - minBottom - signaturesHeight)
+
+  if (y + signaturesHeight > pageHeight - 24) {
+    doc.addPage()
+    y = 72
+  }
+
+  names.forEach((name, idx) => {
+    const col = idx % cols
+    const row = Math.floor(idx / cols)
+    const x = marginX + col * (blockW + gap)
+    const yRow = y + row * rowGap
+    doc.setDrawColor(31, 41, 55)
+    doc.setLineWidth(1.2)
+    doc.line(x, yRow, x + blockW, yRow)
+    doc.setFont("helvetica", "bold")
+    doc.setFontSize(11.5)
+    doc.text(name, x + blockW / 2, yRow + (options.nameOffset ?? 24), { align: "center", maxWidth: blockW - 10 })
+    doc.setFont("helvetica", "normal")
+    doc.text(signatureRoleLabel(name), x + blockW / 2, yRow + (options.roleOffset ?? 50), { align: "center", maxWidth: blockW - 10 })
+  })
+}
+
+function signatureNamesForCategory(categoryName: string) {
+  return Array.from(new Set(
+    perJudge.value
+      .filter((judge: any) => (judge.rows || []).some((row: any) => String(row.category_name || "") === String(categoryName || "")))
+      .map((judge: any) => String(judge.judge_name || "").trim())
+      .filter(Boolean)
+  ))
+}
+
+function assignedJudgeNamesForCategory(categoryId: number | null, rows: any[]) {
+  const troupeIds = new Set(rows.map((row) => Number(row.troupe_id || 0)))
+  return Array.from(new Set(
+    [
+      ...perJudge.value
+        .filter((judge: any) => (judge.rows || []).some((row: any) =>
+          Number(row.category_id || 0) === Number(categoryId || 0)
+          && troupeIds.has(Number(row.troupe_id || 0))
+        ))
+        .map((judge: any) => String(judge.judge_name || "").trim())
+        .filter(Boolean),
+      String(auth.president?.name || "").trim(),
+    ].filter(Boolean)
+  ))
+}
+
 function barWidth(score: number) {
   return Math.max(4, Math.round((Number(score || 0) / maxScore.value) * 100))
 }
@@ -716,6 +801,12 @@ function rankBadgeClass(idx: number) {
   if (idx === 1) return "bg-slate-200 text-slate-700"
   if (idx === 2) return "bg-orange-100 text-orange-800"
   return "bg-slate-100 text-slate-700"
+}
+
+function displayParadeNumber(value: unknown) {
+  const numeric = Number(value)
+  if (Number.isNaN(numeric)) return value ?? ""
+  return numeric + 1
 }
 
 const chart = computed(() => {
@@ -871,9 +962,10 @@ function exportPDF() {
     margin: { left: 40, right: 40 },
   })
 
-  const grand = rows
+  const orderedGrandRows = rows
     .slice()
-    .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))[0]
+    .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
+  const grand = orderedGrandRows[0]
 
   const nextY = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 18 : 120
   doc.setFontSize(12)
@@ -971,10 +1063,10 @@ function exportWinnersListPDF() {
   categoriesOrdered.forEach((categoryName) => {
     ensurePage(6)
 
-    const top = (grouped.get(categoryName) || [])
+    const ordered = (grouped.get(categoryName) || [])
       .slice()
       .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
-      .slice(0, 3)
+    const top = ordered.slice(0, 3)
 
     doc.setFillColor(...colorGreen)
     doc.rect(marginX, y + 2, 132, rowHeight * 3 + 8, "F")
@@ -1001,9 +1093,10 @@ function exportWinnersListPDF() {
   })
 
   ensurePage(3)
-  const grand = rows
+  const orderedGrandRows = rows
     .slice()
-    .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))[0]
+    .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
+  const grand = orderedGrandRows[0]
 
   doc.setFillColor(...colorGreen)
   doc.rect(marginX, y + 4, 132, rowHeight + 6, "F")
@@ -1022,27 +1115,12 @@ function exportWinnersListPDF() {
   doc.line(colNameX - 2, y + rowHeight + 3, rightX, y + rowHeight + 3)
   y += rowHeight + 42
 
-  const judges = perJudge.value.map((j: any) => String(j.judge_name || "")).filter(Boolean)
+  const judges = signatureNames.value
   if (judges.length) {
-    const signatureRows = Math.ceil(judges.length / 4)
-    ensurePage(signatureRows * 3 + 3)
-    doc.setFont("helvetica", "bold")
-    doc.text("Firmas del Jurado", marginX, y)
-    y += 18
-    doc.setFont("helvetica", "normal")
-
-    const gap = 12
-    const cols = 4
-    const colW = (rightX - marginX - gap * (cols - 1)) / cols
-    judges.forEach((name, idx) => {
-      const col = idx % cols
-      const row = Math.floor(idx / cols)
-      const baseY = y + row * 48
-      const startX = marginX + col * (colW + gap)
-      doc.line(startX, baseY, startX + colW, baseY)
-      doc.text(name, startX + colW / 2, baseY + 14, { align: "center" })
-      doc.text("Jurado", startX + colW / 2, baseY + 27, { align: "center" })
-    })
+    const signatureRows = Math.ceil(judges.length / 3)
+    ensurePage(signatureRows * 5 + 3)
+    y += 48
+    drawSignatureBlocks(doc, judges, y, marginX, rightX, 110)
   }
 
   const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
@@ -1071,10 +1149,10 @@ async function exportCategoryWinnersPDF() {
   }
 
   const categoryName = selectedCategory.value?.name || st.category?.name || "Sin categoria"
-  const top = rows
+  const orderedRows = rows
     .slice()
     .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
-    .slice(0, 3)
+  const top = orderedRows.slice(0, 3)
 
   const doc = new jsPDF({ unit: "pt", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
@@ -1134,34 +1212,11 @@ async function exportCategoryWinnersPDF() {
     if (text) {
       doc.text(text, lineStartX + 8, rowY, { maxWidth: lineEndX - lineStartX - 14 })
     }
-    doc.setDrawColor(31, 41, 55)
-    doc.setLineWidth(1.2)
-    doc.line(lineStartX, rowY + 6, lineEndX, rowY + 6)
   })
 
-  const judges = Array.from(new Set(perJudge.value.map((j: any) => String(j.judge_name || "").trim()).filter(Boolean)))
+  const judges = signatureNames.value
   if (judges.length) {
-    const cols = Math.min(4, judges.length)
-    const gap = 16
-    const blockW = (rightX - marginX - gap * (cols - 1)) / cols
-    const rowHeight = 50
-    const totalRows = Math.ceil(judges.length / cols)
-    let footerY = pageHeight - 74 - totalRows * rowHeight
-    footerY = Math.max(510, footerY)
-
-    judges.forEach((name, idx) => {
-      const col = idx % cols
-      const row = Math.floor(idx / cols)
-      const x = marginX + col * (blockW + gap)
-      const yRow = footerY + row * rowHeight
-      doc.setDrawColor(31, 41, 55)
-      doc.setLineWidth(1.2)
-      doc.line(x, yRow, x + blockW, yRow)
-      doc.setFont("helvetica", "bold")
-      doc.setFontSize(11.5)
-      doc.text(name, x + blockW / 2, yRow + 17, { align: "center", maxWidth: blockW - 8 })
-      doc.text("Jurado", x + blockW / 2, yRow + 34, { align: "center" })
-    })
+    drawSignatureBlocks(doc, judges, 608, marginX, rightX, 90)
   }
 
   doc.save(`reporte_categoria_${categoryId.value}_ganadores.pdf`)
@@ -1179,7 +1234,7 @@ function exportRankingPDF() {
 
   const body = fullRanking.value.map((r: any, idx: number) => [
     String(idx + 1),
-    String(r.parade_number ?? ""),
+    String(displayParadeNumber(r.parade_number)),
     String(r.troupe_name ?? "-"),
     String(r.category_name ?? "-"),
     String(r.total_score ?? 0),
@@ -1199,61 +1254,99 @@ function exportRankingPDF() {
   doc.save(`ranking_${suffix}.pdf`)
 }
 
-function exportJudgeMatrixPDF() {
+async function exportJudgeMatrixPDF() {
   if (!perJudge.value.length || !fullRanking.value.length) return
   const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" })
   const generatedAt = new Date().toLocaleString()
-  const allJudgeMatrixRows = fullRanking.value.map((row: any) => {
-    const scoreMap = new Map<string, number>()
-    perJudge.value.forEach((judge: any) => {
-      const judgeId = Number(judge.judge_id)
-      ;(judge.rows || []).forEach((judgeRow: any) => {
-        scoreMap.set(`${Number(judgeRow.troupe_id)}__${judgeId}`, Number(judgeRow.total || 0))
-      })
+  const marginX = 40
+  const rightX = doc.internal.pageSize.getWidth() - 40
+  const scoreMap = new Map<string, number>()
+  perJudge.value.forEach((judge: any) => {
+    const judgeId = Number(judge.judge_id)
+    ;(judge.rows || []).forEach((judgeRow: any) => {
+      scoreMap.set(`${Number(judgeRow.troupe_id)}__${judgeId}`, Number(judgeRow.total || 0))
     })
-
-    return {
-      category_name: String(row.category_name || ""),
-      parade_number: row.parade_number ?? "",
-      troupe_name: String(row.troupe_name || "-"),
-      total_score: Number(row.total_score || 0),
-      judge_scores: judgeColumns.value.map((judge) => ({
-        judge_name: judge.judge_name,
-        score: Number(scoreMap.get(`${Number(row.troupe_id)}__${judge.judge_id}`) || 0),
-      })),
-    }
   })
 
-  const judgeNames = allJudgeMatrixRows[0]?.judge_scores.map((j) => j.judge_name) || []
+  const allJudgeMatrixRows = fullRanking.value.map((row: any) => ({
+    category_id: Number(row.category_id || 0),
+    category_name: String(row.category_name || ""),
+    troupe_id: Number(row.troupe_id || 0),
+    parade_number: row.parade_number ?? "",
+    troupe_name: String(row.troupe_name || "-"),
+    total_score: Number(row.total_score || 0),
+    judge_scores: judgeColumns.value.map((judge) => ({
+      judge_name: judge.judge_name,
+      score: Number(scoreMap.get(`${Number(row.troupe_id)}__${judge.judge_id}`) || 0),
+    })),
+  }))
 
-  doc.setFontSize(14)
-  doc.text("Reporte por categoria y jurado", 40, 40)
-  doc.setFontSize(10)
-  doc.text(`Generado: ${generatedAt}`, 40, 58)
-  doc.text(`Filtro: ${filterSummary.value}`, 40, 72)
+  const judgeNames = judgeColumns.value.map((j) => j.judge_name)
+  const groupedRows = categoryId.value === 0
+    ? Array.from(
+        allJudgeMatrixRows.reduce((map, row) => {
+          const key = String(row.category_id || 0)
+          if (!map.has(key)) map.set(key, { categoryId: row.category_id, categoryName: row.category_name || "Sin categoria", rows: [] as any[] })
+          map.get(key)!.rows.push(row)
+          return map
+        }, new Map<string, { categoryId: number; categoryName: string; rows: any[] }>()).values()
+      )
+    : [{ categoryId: categoryId.value, categoryName: activeCategoryName.value || "Sin categoria", rows: allJudgeMatrixRows }]
 
-  const head = [
-    ...(categoryId.value === 0 ? ["CATEGORIA"] : []),
-    "NUMERO",
-    "COMPARSA",
-    ...judgeNames,
-    "TOTAL",
-  ]
-  const body = allJudgeMatrixRows.map((row) => [
-    ...(categoryId.value === 0 ? [String(row.category_name || "-")] : []),
-    String(row.parade_number ?? ""),
-    String(row.troupe_name || "-"),
-    ...row.judge_scores.map((j) => String(j.score ?? 0)),
-    String(row.total_score ?? 0),
-  ])
+  const categoryJudgeMap = new Map<number, string[]>()
+  await Promise.all(
+    groupedRows
+      .filter(({ categoryId: groupedCategoryId }) => Number(groupedCategoryId || 0) > 0)
+      .map(async ({ categoryId: groupedCategoryId }) => {
+        const data = await categories.getCategoryJudges(Number(groupedCategoryId))
+        const names = (data.judges || [])
+          .filter((judge) => judge.is_assigned)
+          .map((judge) => String(judge.name || "").trim())
+          .filter(Boolean)
+        categoryJudgeMap.set(Number(groupedCategoryId), Array.from(new Set([
+          ...names,
+          String(auth.president?.name || "").trim(),
+        ].filter(Boolean))))
+      })
+  )
 
-  autoTable(doc, {
-    startY: 88,
-    head: [head],
-    body,
-    styles: { fontSize: 8, cellPadding: 4 },
-    headStyles: { fillColor: [30, 41, 59] },
-    margin: { left: 40, right: 40 },
+  groupedRows.forEach(({ categoryId: groupedCategoryId, categoryName, rows }, index) => {
+    if (index > 0) doc.addPage()
+
+    doc.setFontSize(14)
+    doc.text("Reporte por categoria y jurado", 40, 40)
+    doc.setFontSize(10)
+    doc.text(`Generado: ${generatedAt}`, 40, 58)
+    doc.text(`Categoria: ${categoryName}`, 40, 72)
+
+    const head = ["NUMERO", "COMPARSA", ...judgeNames, "TOTAL"]
+    const body = rows.map((row) => [
+      String(displayParadeNumber(row.parade_number)),
+      String(row.troupe_name || "-"),
+      ...row.judge_scores.map((j) => String(j.score ?? 0)),
+      String(row.total_score ?? 0),
+    ])
+
+    autoTable(doc, {
+      startY: 88,
+      head: [head],
+      body,
+      styles: { fontSize: 8, cellPadding: 4 },
+      headStyles: { fillColor: [30, 41, 59] },
+      margin: { left: marginX, right: 40 },
+    })
+
+    const judges = categoryJudgeMap.get(Number(groupedCategoryId)) || assignedJudgeNamesForCategory(groupedCategoryId, rows)
+    if (judges.length) {
+      const finalY = ((doc as any).lastAutoTable?.finalY || 88) + 28
+      drawSignatureBlocks(doc, judges, finalY + 24, marginX, rightX, 110, {
+        maxCols: 4,
+        gap: 16,
+        rowGap: 72,
+        nameOffset: 18,
+        roleOffset: 40,
+      })
+    }
   })
 
   const suffix = categoryId.value === 0 ? "todas_las_categorias" : `categoria_${categoryId.value}`
@@ -1280,7 +1373,7 @@ function exportPerJudgePDF() {
       body.push([
         judgeName,
         String(row.category_name || "-"),
-        String(row.parade_number ?? ""),
+        String(displayParadeNumber(row.parade_number)),
         String(row.troupe_name || "-"),
         String(row.total ?? 0),
         detail,
@@ -1358,24 +1451,89 @@ function exportMaskReportPDF() {
     y += rowHeight
   })
 
-  const footerY = Math.max(y + 70, pageHeight - 110)
-  const signatures = ["Ana Maria Henriquez", "Awilda Reyes", "Edis Sanchez"]
-  const blockW = 150
-  const gap = (pageWidth - marginX * 2 - blockW * signatures.length) / 2
-
-  signatures.forEach((name, idx) => {
-    const x = marginX + idx * (blockW + gap)
-    doc.setDrawColor(31, 41, 55)
-    doc.setLineWidth(1.2)
-    doc.line(x, footerY, x + blockW, footerY)
-    doc.setFont("helvetica", "bold")
-    doc.setFontSize(11)
-    doc.text(name, x + blockW / 2, footerY + 16, { align: "center", maxWidth: blockW - 8 })
-    doc.setFont("helvetica", "normal")
-    doc.text("Jurado", x + blockW / 2, footerY + 32, { align: "center" })
-  })
+  const footerY = Math.max(y + 48, pageHeight - 220)
+  const signatures = Array.from(new Set([
+    "Ana Maria Henriquez",
+    "Awilda Reyes",
+    "Edis Sanchez",
+    String(auth.president?.name || "").trim(),
+  ].filter(Boolean)))
+  drawSignatureBlocks(doc, signatures, footerY, marginX, rightX, 80)
 
   doc.save("reporte_mascara.pdf")
+}
+
+function exportGrandPrizePDF() {
+  const rows = fullRanking.value
+  if (!rows.length) return
+
+  const grand = rows
+    .slice()
+    .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))[0]
+
+  const judges = signatureNames.value
+  const doc = new jsPDF({ unit: "pt", format: "a4" })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const marginX = 40
+  const rightX = pageWidth - marginX
+  const colLabelX = marginX + 130
+  const colScoreX = marginX + 190
+  const colNameX = marginX + 335
+  const rowHeight = 20
+  const colorGreen = [112, 173, 71] as const
+  const colorSoftGreen = [198, 224, 180] as const
+  const colorText = [15, 23, 42] as const
+  const generatedAt = new Date().toLocaleString()
+  const eventYear = new Date().getFullYear()
+
+  let y = 42
+  doc.setTextColor(...colorText)
+  doc.setFontSize(14)
+  doc.setFont("helvetica", "bold")
+  doc.text("Departamento de Folklore (DINAFOLK)", pageWidth / 2, y, { align: "center" })
+  y += 22
+  doc.setFontSize(11)
+  doc.text(`DESFILE NACIONAL DE CARNAVAL ${eventYear}`, pageWidth / 2, y, { align: "center" })
+  y += 16
+  doc.setFontSize(15)
+  doc.text("GRAN PREMIO", pageWidth / 2, y, { align: "center" })
+  y += 18
+  doc.setFontSize(10)
+  doc.setFont("helvetica", "normal")
+  doc.text(`Generado: ${generatedAt}`, pageWidth / 2, y, { align: "center" })
+  y += 12
+  doc.text(`Filtro: ${filterSummary.value}`, pageWidth / 2, y, { align: "center" })
+  y += 20
+
+  doc.setFillColor(...colorGreen)
+  doc.rect(marginX, y + 4, 132, rowHeight + 6, "F")
+  doc.setFillColor(...colorSoftGreen)
+  doc.rect(colScoreX - 8, y + 4, rightX - (colScoreX - 8), rowHeight + 6, "F")
+  doc.setTextColor(255, 255, 255)
+  doc.setFont("helvetica", "bold")
+  doc.text("GANADOR", marginX + 66, y + rowHeight - 1, { align: "center" })
+  doc.setTextColor(...colorText)
+  doc.setFont("helvetica", "bold")
+  doc.text("1er lugar:", colLabelX, y + rowHeight - 1)
+  doc.setFont("helvetica", "normal")
+  doc.text(String(grand?.total_score ?? "-"), colScoreX, y + rowHeight - 1)
+  doc.text(String(grand?.troupe_name ?? "-"), colNameX, y + rowHeight - 1, { maxWidth: rightX - colNameX })
+  doc.line(colScoreX - 2, y + rowHeight + 3, colNameX - 12, y + rowHeight + 3)
+  doc.line(colNameX - 2, y + rowHeight + 3, rightX, y + rowHeight + 3)
+
+  y += 42
+  doc.setFont("helvetica", "normal")
+  doc.setFontSize(11)
+  doc.text(`Categoria: ${String(grand?.category_name ?? "-")}`, colLabelX, y)
+  y += 72
+
+  if (judges.length) {
+    y += 48
+    drawSignatureBlocks(doc, judges, y, marginX, rightX, 125)
+  }
+
+  doc.save("gran_premio.pdf")
 }
 
 function printCurrentView() {
