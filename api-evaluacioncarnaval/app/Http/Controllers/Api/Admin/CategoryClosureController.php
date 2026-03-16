@@ -25,6 +25,7 @@ class CategoryClosureController extends Controller
         }
 
         DB::transaction(function () use ($category) {
+            $this->fillMissingVotesWithZero($category);
             $this->markAsClosed($category, (int) request()->user()->id);
         });
 
@@ -71,6 +72,7 @@ class CategoryClosureController extends Controller
         DB::transaction(function () use ($openCategories) {
             $userId = (int) request()->user()->id;
             foreach ($openCategories as $category) {
+                $this->fillMissingVotesWithZero($category);
                 $this->markAsClosed($category, $userId);
             }
         });
@@ -122,12 +124,12 @@ class CategoryClosureController extends Controller
 
     public function results(Category $category)
     {
-        return response()->json($this->buildResultsPayload($category));
+        return response()->json($this->buildResultsPayload($category, $this->resultsFilters()));
     }
 
     public function resultsAll()
     {
-        return response()->json($this->buildResultsPayload());
+        return response()->json($this->buildResultsPayload(null, $this->resultsFilters()));
     }
 
     private function validateClosureRequirements(Category $category): ?array
@@ -167,19 +169,6 @@ class CategoryClosureController extends Controller
             return ['message' => 'No hay jurados regulares asignados para validar el cierre.'];
         }
 
-        $expectedVotes = $judgeIds->count() * $troupeIds->count() * $criteriaCount;
-        $actualVotes = Vote::whereIn('judge_id', $judgeIds)
-            ->whereIn('troupe_id', $troupeIds)
-            ->count();
-
-        if ($actualVotes !== $expectedVotes) {
-            return [
-                'message' => 'No se puede cerrar: faltan votos por completar.',
-                'expected_votes' => $expectedVotes,
-                'actual_votes' => $actualVotes,
-            ];
-        }
-
         return null;
     }
 
@@ -190,6 +179,82 @@ class CategoryClosureController extends Controller
             'closed_at' => now(),
             'closed_by' => $userId,
         ]);
+    }
+
+    private function fillMissingVotesWithZero(Category $category): void
+    {
+        $judgeIds = JudgeAssignment::query()
+            ->join('users', 'users.id', '=', 'judge_assignments.user_id')
+            ->where('judge_assignments.category_id', $category->id)
+            ->where('users.role', 'judge')
+            ->where('users.is_president', false)
+            ->pluck('judge_assignments.user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $troupeIds = Troupe::query()
+            ->where('category_id', $category->id)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $criterionIds = $this->getCategoryCriterionIds($category);
+
+        if (empty($judgeIds) || empty($troupeIds) || empty($criterionIds)) {
+            return;
+        }
+
+        $existingVotes = Vote::query()
+            ->whereIn('judge_id', $judgeIds)
+            ->whereIn('troupe_id', $troupeIds)
+            ->whereIn('criterion_id', $criterionIds)
+            ->get(['judge_id', 'troupe_id', 'criterion_id'])
+            ->mapWithKeys(fn ($vote) => [sprintf('%d:%d:%d', $vote->judge_id, $vote->troupe_id, $vote->criterion_id) => true])
+            ->all();
+
+        $missingVotes = [];
+        $timestamp = now();
+
+        foreach ($judgeIds as $judgeId) {
+            foreach ($troupeIds as $troupeId) {
+                foreach ($criterionIds as $criterionId) {
+                    $key = sprintf('%d:%d:%d', $judgeId, $troupeId, $criterionId);
+                    if (isset($existingVotes[$key])) {
+                        continue;
+                    }
+
+                    $missingVotes[] = [
+                        'judge_id' => $judgeId,
+                        'troupe_id' => $troupeId,
+                        'criterion_id' => $criterionId,
+                        'score' => 0,
+                        'created_at' => $timestamp,
+                        'updated_at' => $timestamp,
+                    ];
+                }
+            }
+        }
+
+        if (!empty($missingVotes)) {
+            Vote::query()->insert($missingVotes);
+        }
+    }
+
+    private function getCategoryCriterionIds(Category $category): array
+    {
+        $criterionIds = Criterion::query()
+            ->where('category_id', $category->id)
+            ->pluck('id');
+
+        if ($criterionIds->isEmpty()) {
+            $criterionIds = Criterion::query()
+                ->whereNull('category_id')
+                ->pluck('id');
+        }
+
+        return $criterionIds
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     private function _ranking(Category $category)
@@ -262,8 +327,11 @@ class CategoryClosureController extends Controller
         return $rows;
     }
 
-    private function buildResultsPayload(?Category $category = null): array
+    private function buildResultsPayload(?Category $category = null, array $filters = []): array
     {
+        $order = $filters['order'] ?? 'desc';
+        $top = $filters['top'] ?? null;
+
         $troupesQuery = Troupe::query();
         if ($category) {
             $troupesQuery->where('category_id', $category->id);
@@ -310,12 +378,38 @@ class CategoryClosureController extends Controller
             ->all();
 
         $rankingRows = $this->applyTieBreakOrder($ranking, $category ? 'category' : 'global', $category?->id);
+        if ($order === 'asc') {
+            $rankingRows = array_reverse($rankingRows);
+        }
+        if ($top !== null) {
+            $rankingRows = array_slice($rankingRows, 0, $top);
+        }
+
         $ranking = collect($rankingRows)->values()->map(function (array $r, int $idx) {
             return [
                 'position' => $idx + 1,
                 ...$r,
             ];
         });
+
+        $selectedTroupeIds = $ranking
+            ->pluck('troupe_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (empty($selectedTroupeIds)) {
+            return [
+                'category' => $category
+                    ? $category->only(['id', 'name', 'is_closed', 'allow_vote_edit'])
+                    : ['id' => 0, 'name' => 'Todas las categorías', 'is_closed' => null, 'allow_vote_edit' => null],
+                'filters' => [
+                    'order' => $order,
+                    'top' => $top,
+                ],
+                'ranking' => [],
+                'per_judge' => [],
+            ];
+        }
 
         $criterionMap = Criterion::query()
             ->get(['id', 'name'])
@@ -335,7 +429,7 @@ class CategoryClosureController extends Controller
             ->join('users', 'users.id', '=', 'votes.judge_id')
             ->join('troupes', 'troupes.id', '=', 'votes.troupe_id')
             ->leftJoin('categories', 'categories.id', '=', 'troupes.category_id')
-            ->whereIn('votes.troupe_id', $troupeIds)
+            ->whereIn('votes.troupe_id', $selectedTroupeIds)
             ->where('users.is_president', false)
             ->orderBy('users.name')
             ->orderBy('troupes.name')
@@ -381,8 +475,28 @@ class CategoryClosureController extends Controller
             'category' => $category
                 ? $category->only(['id', 'name', 'is_closed', 'allow_vote_edit'])
                 : ['id' => 0, 'name' => 'Todas las categorías', 'is_closed' => null, 'allow_vote_edit' => null],
+            'filters' => [
+                'order' => $order,
+                'top' => $top,
+            ],
             'ranking' => $ranking,
             'per_judge' => $perJudge,
+        ];
+    }
+
+    private function resultsFilters(): array
+    {
+        $requestedOrder = strtolower((string) request()->query('order', 'desc'));
+        $order = in_array($requestedOrder, ['asc', 'desc'], true) ? $requestedOrder : 'desc';
+
+        $top = request()->integer('top');
+        if ($top <= 0) {
+            $top = null;
+        }
+
+        return [
+            'order' => $order,
+            'top' => $top,
         ];
     }
 }

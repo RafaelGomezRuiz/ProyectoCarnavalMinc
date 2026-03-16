@@ -310,7 +310,6 @@ class CarnavalCatalogSeeder extends Seeder
 
             ['category' => 'Fantasía', 'number' => 11, 'name' => 'Tribu Cibao', 'province' => 'Puerto Plata'],
             ['category' => 'Fantasía', 'number' => 13, 'name' => 'La Tierra Canta', 'province' => 'San Francisco de Macorís'],
-            ['category' => 'Fantasía', 'number' => 15, 'name' => 'Carnaval Vegano', 'province' => 'La Vega'],
             ['category' => 'Fantasía', 'number' => 22, 'name' => 'Mixtura de Colores del Carnaval de Bonao', 'province' => 'Bonao'],
             ['category' => 'Fantasía', 'number' => 24, 'name' => 'Mar y Coco', 'province' => 'Nagua'],
             ['category' => 'Fantasía', 'number' => 26, 'name' => 'Fiesta de un Carnaval', 'province' => 'Monte Plata / Bayaguana'],
