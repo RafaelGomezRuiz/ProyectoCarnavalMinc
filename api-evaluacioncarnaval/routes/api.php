@@ -89,6 +89,8 @@ Route::get('/health', function () {
             Route::get('/categories/{category}/ranking', [CategoryClosureController::class, 'ranking']);
             Route::get('/categories/{category}/results', [CategoryClosureController::class, 'results']);
             Route::get('/results', [CategoryClosureController::class, 'resultsAll']);
+            Route::get('/tie-breaks', [PresidentTieBreakController::class, 'index']);
+            Route::post('/tie-breaks/resolve', [PresidentTieBreakController::class, 'resolve']);
 
             Route::get('/mobile-access/status', [MobileAccessController::class, 'status']);
             Route::post('/mobile-access/lock', [MobileAccessController::class, 'lock']);

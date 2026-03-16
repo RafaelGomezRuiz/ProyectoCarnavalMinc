@@ -16,8 +16,8 @@ class PresidentTieBreakController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        if (!$user?->is_president) {
-            return response()->json(['message' => 'Solo el presidente puede gestionar desempates.'], 403);
+        if (!$this->canManageTieBreaks($user)) {
+            return response()->json(['message' => 'No autorizado para gestionar desempates.'], 403);
         }
 
         $openCategories = $this->getOpenCategories();
@@ -60,8 +60,8 @@ class PresidentTieBreakController extends Controller
     public function resolve(Request $request)
     {
         $user = $request->user();
-        if (!$user?->is_president) {
-            return response()->json(['message' => 'Solo el presidente puede gestionar desempates.'], 403);
+        if (!$this->canManageTieBreaks($user)) {
+            return response()->json(['message' => 'No autorizado para gestionar desempates.'], 403);
         }
 
         if ($this->getOpenCategories()->isNotEmpty()) {
@@ -228,5 +228,14 @@ class PresidentTieBreakController extends Controller
             ->where('is_closed', false)
             ->orderBy('name')
             ->get(['id', 'name']);
+    }
+
+    private function canManageTieBreaks($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return (bool) $user->is_president || in_array($user->role, ['admin', 'supervisor'], true);
     }
 }
