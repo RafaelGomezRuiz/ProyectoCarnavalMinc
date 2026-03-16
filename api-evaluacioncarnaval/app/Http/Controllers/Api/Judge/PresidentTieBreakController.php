@@ -174,7 +174,7 @@ class PresidentTieBreakController extends Controller
                 ->when($categoryId !== null, fn ($q) => $q->where('category_id', $categoryId), fn ($q) => $q->whereNull('category_id'))
                 ->first();
 
-            $troupes = $group->map(function ($r) use ($presidentId) {
+            $troupes = $group->map(function ($r) use ($presidentId, $categoryId) {
                 $presidentTotal = (int) Vote::query()
                     ->where('judge_id', $presidentId)
                     ->where('troupe_id', (int) $r->troupe_id)
