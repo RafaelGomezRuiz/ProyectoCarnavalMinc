@@ -1,268 +1,257 @@
 <template>
-  <div class="space-y-5">
-    <div class="panel-surface p-5">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p class="text-xs uppercase tracking-[0.16em] text-slate-500">Reporte institucional</p>
-          <h2 class="text-xl font-semibold text-slate-900">Resultados por categoría</h2>
-          <p class="mt-1 text-sm text-slate-600">
-            Consulta ranking consolidado, detalle por jurado y exportación en PDF.
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <select
-            v-model.number="categoryId"
-            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-100"
-          >
-            <option :value="0">Todas las categorías</option>
-            <option v-for="c in categories.items" :key="c.id" :value="c.id">
-              {{ c.name }} {{ c.is_closed ? "(cerrada)" : "(abierta)" }}
-            </option>
-          </select>
-
-          <select
-            v-model="sortOrder"
-            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-100"
-          >
-            <option value="desc">Mayor puntaje primero</option>
-            <option value="asc">Menor puntaje primero</option>
-          </select>
-
-          <select
-            v-model.number="topLimit"
-            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-100"
-          >
-            <option :value="10">Top 10</option>
-            <option :value="20">Top 20</option>
-            <option :value="0">All</option>
-          </select>
-
-          <button
-            class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm disabled:opacity-50"
-            @click="reload"
-          >
-            Cargar datos
-          </button>
-          <button
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm disabled:opacity-50"
-            :disabled="!ranking.length"
-            @click="printCurrentView"
-          >
-            Imprimir
-          </button>
-        </div>
+  <div class="space-y-6 w-full">
+    
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-widest text-[#6F42C1]">Reporte institucional</p>
+        <h2 class="text-xl font-bold text-slate-800 tracking-tight mt-0.5">Resultados por categoría</h2>
+        <p class="text-sm text-slate-500 mt-1">Consulta ranking consolidado, detalle por jurado y exportación en PDF.</p>
       </div>
+      <button
+        class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50 self-start sm:self-center flex-shrink-0"
+        :disabled="!ranking.length"
+        @click="printCurrentView"
+      >
+        Imprimir
+      </button>
+    </div>
 
-      <div class="mt-4">
-        <p class="mb-2 text-xs uppercase tracking-[0.14em] text-slate-500">Botones de categoría</p>
-        <div class="flex flex-wrap gap-2">
-          <button
-            class="rounded-full border px-3 py-1.5 text-xs font-medium transition"
-            :class="categoryId === 0 ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'"
-            @click="selectCategory(0)"
-          >
-            Todas
-          </button>
-          <button
-            v-for="c in categories.items"
-            :key="`chip-${c.id}`"
-            class="rounded-full border px-3 py-1.5 text-xs font-medium transition"
-            :class="categoryId === c.id ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'"
-            @click="selectCategory(c.id)"
-          >
-            {{ c.name }}
-          </button>
-        </div>
-      </div>
-
-      <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
-        <span v-if="activeCategoryName" class="rounded-full bg-blue-100 px-3 py-1 font-medium text-blue-800">
-          {{ activeCategoryName }}
-        </span>
-        <span class="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
-          {{ sortOrder === "desc" ? "Orden: mayor a menor" : "Orden: menor a mayor" }}
-        </span>
-        <span class="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
-          {{ topLimit > 0 ? `Top ${topLimit}` : "Top: todos" }}
-        </span>
-        <span
-          v-if="st.category && st.category.is_closed !== null"
-          class="rounded-full px-3 py-1 font-medium"
-          :class="st.category.is_closed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+    <div class="bg-slate-50/70 border border-slate-200/60 rounded-xl p-4 flex flex-wrap items-center gap-3">
+      <div class="flex flex-col min-w-[180px] flex-1 sm:flex-none">
+        <span class="text-[10px] font-bold uppercase text-slate-400 mb-1 ml-0.5">Categoría</span>
+        <select
+          v-model.number="categoryId"
+          class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 outline-none transition focus:border-[#6F42C1] focus:ring-2 focus:ring-[#6F42C1]/20"
         >
-          {{ st.category.is_closed ? "Categoría cerrada" : "Categoría abierta" }}
-        </span>
+          <option :value="0">Todas las categorías</option>
+          <option v-for="c in categories.items" :key="c.id" :value="c.id">
+            {{ c.name }} {{ c.is_closed ? "(cerrada)" : "(abierta)" }}
+          </option>
+        </select>
+      </div>
+
+      <div class="flex flex-col min-w-[160px] flex-1 sm:flex-none">
+        <span class="text-[10px] font-bold uppercase text-slate-400 mb-1 ml-0.5">Ordenación</span>
+        <select
+          v-model="sortOrder"
+          class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 outline-none transition focus:border-[#6F42C1] focus:ring-2 focus:ring-[#6F42C1]/20"
+        >
+          <option value="desc">Mayor puntaje primero</option>
+          <option value="asc">Menor puntaje primero</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col min-w-[100px] flex-1 sm:flex-none">
+        <span class="text-[10px] font-bold uppercase text-slate-400 mb-1 ml-0.5">Límite</span>
+        <select
+          v-model.number="topLimit"
+          class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 outline-none transition focus:border-[#6F42C1] focus:ring-2 focus:ring-[#6F42C1]/20"
+        >
+          <option :value="10">Top 10</option>
+          <option :value="20">Top 20</option>
+          <option :value="0">Todos</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col pt-5 w-full sm:w-auto">
+        <button
+          class="rounded-lg bg-[#6F42C1] px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#5a369e] disabled:opacity-50 h-[38px] flex items-center justify-center"
+          @click="reload"
+        >
+          Cargar datos
+        </button>
       </div>
     </div>
 
-    <div v-if="st.loading" class="panel-surface p-4 text-sm text-slate-600">Cargando reporte...</div>
-    <div v-if="st.error" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ st.error }}</div>
+    <div class="space-y-2">
+      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Selección Rápida de Categoría</p>
+      <div class="flex flex-wrap gap-2">
+        <button
+          class="rounded-full border px-3 py-1.5 text-xs font-semibold transition-all shadow-sm"
+          :class="categoryId === 0 ? 'border-[#6F42C1] bg-[#6F42C1] text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
+          @click="selectCategory(0)"
+        >
+          Todas
+        </button>
+        <button
+          v-for="c in categories.items"
+          :key="`chip-${c.id}`"
+          class="rounded-full border px-3 py-1.5 text-xs font-semibold transition-all shadow-sm"
+          :class="categoryId === c.id ? 'border-[#6F42C1] bg-[#6F42C1] text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
+          @click="selectCategory(c.id)"
+        >
+          {{ c.name }}
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span v-if="activeCategoryName" class="rounded-full bg-blue-50 border border-blue-100 px-3 py-1 font-semibold text-[#007BFF]">
+        {{ activeCategoryName }}
+      </span>
+      <span class="rounded-full bg-slate-100 border border-slate-200/60 px-3 py-1 font-semibold text-slate-600">
+        {{ sortOrder === "desc" ? "Orden: Mayor a Menor" : "Orden: Menor a Mayor" }}
+      </span>
+      <span class="rounded-full bg-slate-100 border border-slate-200/60 px-3 py-1 font-semibold text-slate-600">
+        {{ topLimit > 0 ? `Top ${topLimit}` : "Mostrando: Todos" }}
+      </span>
+      <span
+        v-if="st.category && st.category.is_closed !== null"
+        class="rounded-full border px-3 py-1 font-semibold"
+        :class="st.category.is_closed ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-amber-50 border-amber-100 text-amber-700'"
+      >
+        {{ st.category.is_closed ? "Categoría Cerrada" : "Categoría Abierta" }}
+      </span>
+    </div>
+
+    <div v-if="st.loading" class="flex items-center gap-2 text-sm font-medium text-slate-500">
+      <span class="animate-pulse h-2 w-2 rounded-full bg-[#007BFF]"></span> Cargando reporte estratégico...
+    </div>
+    <div v-if="st.error" class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-600">{{ st.error }}</div>
 
     <template v-if="ranking.length">
-      <section class="panel-surface p-5">
-        <h3 class="text-sm font-semibold text-slate-900">Acciones de reportes</h3>
-        <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <p class="text-sm font-medium text-slate-900">Ranking consolidado</p>
-            <div class="mt-2 flex gap-2">
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="showRankingReport = !showRankingReport">
-                {{ showRankingReport ? "Ocultar" : "Ver" }}
+      
+      <section class="space-y-3">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Acciones de reportes e impresión</h3>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+          <div v-for="action in [
+            { title: 'Ranking consolidado', toggle: () => showRankingReport = !showRankingReport, state: showRankingReport, exportFn: exportRankingPDF, hasToggle: true },
+            { title: 'Listado de ganadores', toggle: () => showWinnersReport = !showWinnersReport, state: showWinnersReport, exportFn: exportWinnersListPDF, hasToggle: true },
+            { title: 'Categoría y jurado', toggle: () => showJudgeMatrixReport = !showJudgeMatrixReport, state: showJudgeMatrixReport, exportFn: exportJudgeMatrixPDF, hasToggle: true },
+            { title: 'Detalle por jurado', toggle: () => showPerJudgeReport = !showPerJudgeReport, state: showPerJudgeReport, exportFn: exportPerJudgePDF, hasToggle: true },
+            { title: 'Reporte de máscara', exportFn: exportMaskReportPDF, hasToggle: false },
+            { title: 'Gran Premio', exportFn: exportGrandPrizePDF, hasToggle: false },
+          ]" :key="action.title" class="rounded-xl border border-slate-200 bg-slate-50/50 p-4 flex flex-col justify-between shadow-inner-sm">
+            <p class="text-sm font-bold text-slate-800">{{ action.title }}</p>
+            <div class="mt-3 flex gap-2">
+              <button v-if="action.hasToggle" class="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex-1 transition" @click="action.toggle()">
+                {{ action.state ? "Ocultar" : "Ver" }}
               </button>
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportRankingPDF">Descargar</button>
-            </div>
-          </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <p class="text-sm font-medium text-slate-900">Listado de ganadores</p>
-            <div class="mt-2 flex gap-2">
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="showWinnersReport = !showWinnersReport">
-                {{ showWinnersReport ? "Ocultar" : "Ver" }}
+              <button class="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition" :class="{'flex-1': !action.hasToggle}" @click="action.exportFn()">
+                PDF
               </button>
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportWinnersListPDF">Descargar</button>
-            </div>
-          </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <p class="text-sm font-medium text-slate-900">Categoría y jurado</p>
-            <div class="mt-2 flex gap-2">
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="showJudgeMatrixReport = !showJudgeMatrixReport">
-                {{ showJudgeMatrixReport ? "Ocultar" : "Ver" }}
-              </button>
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportJudgeMatrixPDF">Descargar</button>
-            </div>
-          </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <p class="text-sm font-medium text-slate-900">Detalle por jurado</p>
-            <div class="mt-2 flex gap-2">
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="showPerJudgeReport = !showPerJudgeReport">
-                {{ showPerJudgeReport ? "Ocultar" : "Ver" }}
-              </button>
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportPerJudgePDF">Descargar</button>
-            </div>
-          </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <p class="text-sm font-medium text-slate-900">Reporte de mascara</p>
-            <div class="mt-2 flex gap-2">
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportMaskReportPDF">Descargar PDF</button>
-            </div>
-          </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <p class="text-sm font-medium text-slate-900">Gran Premio</p>
-            <div class="mt-2 flex gap-2">
-              <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" @click="exportGrandPrizePDF">Descargar PDF</button>
             </div>
           </div>
         </div>
       </section>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="panel-surface p-4">
-          <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Comparsas rankeadas</p>
-          <p class="mt-2 text-2xl font-semibold text-slate-900">{{ summary.totalTroupes }}</p>
-        </div>
-        <div class="panel-surface p-4">
-          <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Puntaje líder</p>
-          <p class="mt-2 text-2xl font-semibold text-slate-900">{{ summary.topScore }}</p>
-        </div>
-        <div class="panel-surface p-4">
-          <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Promedio ranking</p>
-          <p class="mt-2 text-2xl font-semibold text-slate-900">{{ summary.avgScore }}</p>
-        </div>
-        <div class="panel-surface p-4">
-          <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Jurados reportados</p>
-          <p class="mt-2 text-2xl font-semibold text-slate-900">{{ perJudge.length }}</p>
+        <div v-for="stat in [
+          { label: 'Comparsas rankeadas', value: summary.totalTroupes, color: 'text-slate-900' },
+          { label: 'Puntaje líder', value: summary.topScore, color: 'text-slate-900' },
+          { label: 'Promedio ranking', value: summary.avgScore, color: 'text-slate-900' },
+          { label: 'Jurados reportados', value: perJudge.length, color: 'text-slate-900' },
+        ]" :key="stat.label" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">{{ stat.label }}</p>
+          <p class="mt-2 text-2xl font-black tracking-tight" :class="stat.color">{{ stat.value }}</p>
         </div>
       </div>
 
-      <div v-if="showRankingReport" class="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <section class="panel-surface p-5 xl:col-span-5">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Podio</p>
-              <h3 class="text-lg font-semibold text-slate-900">Primeros lugares</h3>
+      <div v-if="showRankingReport" class="grid grid-cols-1 gap-6 xl:grid-cols-12 items-stretch">
+        
+        <section class="rounded-xl border border-slate-200 bg-slate-50/50 p-5 shadow-sm xl:col-span-5 flex flex-col justify-between">
+          <div>
+            <div class="border-b border-slate-200/60 pb-2">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Podio Oficial</p>
+              <h3 class="text-base font-bold text-slate-800 mt-0.5">Primeros lugares</h3>
             </div>
-          </div>
 
-          <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end">
-            <div
-              v-for="slot in podiumSlots"
-              :key="slot.label"
-              class="rounded-2xl border p-4 text-center"
-              :class="slot.cardClass"
-            >
-              <p class="text-xs font-semibold uppercase tracking-[0.14em]" :class="slot.textClass">{{ slot.label }}</p>
-              <div v-if="slot.item" class="mt-3">
-                <p class="text-sm text-slate-500">#{{ displayParadeNumber(slot.item.parade_number) }}</p>
-                <p class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-semibold text-slate-900">{{ slot.item.troupe_name }}</p>
-                <p class="mt-2 text-xl font-bold text-slate-900">{{ slot.item.total_score }}</p>
-              </div>
-              <p v-else class="mt-3 text-sm text-slate-500">Sin datos</p>
-            </div>
-          </div>
-
-          <div class="mt-6">
-            <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Resumen gráfico</p>
-            <div class="mt-3 space-y-3">
-              <div v-for="r in topBars" :key="r.troupe_id" class="space-y-1">
-                <div class="flex items-center justify-between text-sm">
-                  <span class="truncate text-slate-700">{{ r.troupe_name }}</span>
-                  <span class="font-semibold text-slate-900">{{ r.total_score }}</span>
+            <div class="mt-5 flex flex-col sm:flex-row items-stretch sm:items-end justify-center gap-3 sm:h-[200px]">
+              
+              <div v-if="podiumSlots[0]" class="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-center shadow-sm flex-1 order-2 sm:order-1 h-auto sm:h-[160px] flex flex-col justify-between">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">{{ podiumSlots[0].label }}</p>
+                  <div v-if="podiumSlots[0].item" class="mt-1">
+                    <p class="text-[11px] font-bold text-[#007BFF]">#{{ displayParadeNumber(podiumSlots[0].item.parade_number) }}</p>
+                    <p class="mt-0.5 line-clamp-2 text-xs font-bold text-slate-800 leading-tight min-h-[2rem] flex items-center justify-center">{{ podiumSlots[0].item.troupe_name }}</p>
+                  </div>
+                  <p v-else class="mt-1 text-xs text-slate-400 italic">Sin datos</p>
                 </div>
-                <div class="h-2 rounded-full bg-slate-200">
+                <p v-if="podiumSlots[0].item" class="mt-1 text-base font-black text-slate-700">{{ podiumSlots[0].item.total_score }}</p>
+              </div>
+
+              <div v-if="podiumSlots[1]" class="rounded-xl border border-amber-200 bg-amber-50/50 ring-1 ring-amber-300 p-4 text-center shadow-sm flex-1 order-1 sm:order-2 h-auto sm:h-[175px] flex flex-col justify-between transform sm:scale-105 z-10">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700">{{ podiumSlots[1].label }}</p>
+                  <div v-if="podiumSlots[1].item" class="mt-1">
+                    <p class="text-[11px] font-bold text-[#6F42C1]">#{{ displayParadeNumber(podiumSlots[1].item.parade_number) }}</p>
+                    <p class="mt-0.5 line-clamp-2 text-xs font-extrabold text-slate-900 leading-tight min-h-[2rem] flex items-center justify-center">{{ podiumSlots[1].item.troupe_name }}</p>
+                  </div>
+                  <p v-else class="mt-1 text-xs text-slate-400 italic">Sin datos</p>
+                </div>
+                <p v-if="podiumSlots[1].item" class="mt-1 text-xl font-black text-slate-950">{{ podiumSlots[1].item.total_score }}</p>
+              </div>
+
+              <div v-if="podiumSlots[2]" class="rounded-xl border border-orange-200 bg-orange-50/40 p-4 text-center shadow-sm flex-1 order-3 sm:order-3 h-auto sm:h-[130px] flex flex-col justify-between">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-orange-700">{{ podiumSlots[2].label }}</p>
+                  <div v-if="podiumSlots[2].item" class="mt-1">
+                    <p class="text-[11px] font-bold text-[#007BFF]">#{{ displayParadeNumber(podiumSlots[2].item.parade_number) }}</p>
+                    <p class="mt-0.5 line-clamp-2 text-xs font-bold text-slate-800 leading-tight min-h-[2rem] flex items-center justify-center">{{ podiumSlots[2].item.troupe_name }}</p>
+                  </div>
+                  <p v-else class="mt-1 text-xs text-slate-400 italic">Sin datos</p>
+                </div>
+                <p v-if="podiumSlots[2].item" class="mt-1 text-sm font-extrabold text-slate-600">{{ podiumSlots[2].item.total_score }}</p>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="mt-6 border-t border-slate-200/60 pt-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Resumen analítico (Puntajes)</p>
+            <div class="space-y-3 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
+              <div v-for="r in topBars" :key="r.troupe_id" class="space-y-1">
+                <div class="flex items-center justify-between text-xs font-medium">
+                  <span class="truncate text-slate-700 font-semibold">{{ r.troupe_name }}</span>
+                  <span class="font-bold text-slate-900">{{ r.total_score }}</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-200/70 overflow-hidden">
                   <div
-                    class="h-2 rounded-full bg-gradient-to-r from-amber-500 to-blue-700"
+                    class="h-2 rounded-full bg-gradient-to-r from-amber-500 to-[#007BFF]"
                     :style="{ width: `${barWidth(r.total_score)}%` }"
                   ></div>
                 </div>
               </div>
             </div>
           </div>
-        </section>
-
-        <section class="table-shell xl:col-span-7">
-          <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        </section> <section class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden xl:col-span-7 flex flex-col">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 px-5 py-4 bg-slate-50/20">
             <div>
-              <h3 class="font-semibold text-slate-900">Ranking consolidado</h3>
-              <p class="text-sm text-slate-600">Suma de puntuaciones registradas por jurados.</p>
+              <h3 class="font-bold text-slate-800 text-sm">Ranking consolidado</h3>
+              <p class="text-xs text-slate-500">Suma total de puntuaciones registrada por jurados.</p>
             </div>
             <button
-              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
               :disabled="!ranking.length"
               @click="exportRankingPDF"
             >
               Descargar ranking
             </button>
           </div>
-          <div class="overflow-auto">
-            <table class="w-full text-sm">
-              <thead class="bg-slate-100/80 text-left text-slate-700">
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left text-sm text-slate-600">
+              <thead class="bg-slate-50 text-slate-900 border-b border-slate-200">
                 <tr>
-                  <th class="p-3">Lugar</th>
-                  <th class="p-3">#</th>
-                  <th class="p-3">Comparsa</th>
-                  <th class="p-3">Categoría</th>
-                  <th class="p-3">Total</th>
-                  <th class="p-3">Jurados</th>
+                  <th class="px-4 py-3 font-bold">Lugar</th>
+                  <th class="px-4 py-3 font-bold">#</th>
+                  <th class="px-4 py-3 font-bold">Comparsa</th>
+                  <th class="px-4 py-3 font-bold">Categoría</th>
+                  <th class="px-4 py-3 font-bold">Total</th>
+                  <th class="px-4 py-3 font-bold">Jurados</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr
-                  v-for="(r, idx) in ranking"
-                  :key="r.troupe_id"
-                  class="border-t border-slate-100 hover:bg-slate-50/70"
-                >
-                  <td class="p-3">
-                    <span
-                      class="inline-flex min-w-16 items-center justify-center rounded-full px-2.5 py-1 text-xs font-semibold"
-                      :class="rankBadgeClass(idx)"
-                    >
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="(r, idx) in ranking" :key="r.troupe_id" class="transition-colors hover:bg-slate-50/40">
+                  <td class="px-4 py-3">
+                    <span class="inline-flex min-w-8 items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-bold" :class="rankBadgeClass(idx)">
                       {{ idx + 1 }}
                     </span>
                   </td>
-                  <td class="p-3 text-slate-700">{{ displayParadeNumber(r.parade_number) }}</td>
-                  <td class="p-3 font-medium text-slate-900">{{ r.troupe_name }}</td>
-                  <td class="p-3 text-slate-700">{{ r.category_name || "-" }}</td>
-                  <td class="p-3 font-semibold text-slate-900">{{ r.total_score }}</td>
-                  <td class="p-3 text-slate-700">{{ r.judges_total }}</td>
+                  <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ displayParadeNumber(r.parade_number) }}</td>
+                  <td class="px-4 py-3 font-semibold text-slate-900">{{ r.troupe_name }}</td>
+                  <td class="px-4 py-3 text-xs font-medium text-slate-500">{{ r.category_name || "-" }}</td>
+                  <td class="px-4 py-3 font-bold text-slate-900">{{ r.total_score }}</td>
+                  <td class="px-4 py-3 font-semibold text-[#007BFF]">{{ r.judges_total }}</td>
                 </tr>
               </tbody>
             </table>
@@ -270,129 +259,63 @@
         </section>
       </div>
 
-      <section v-if="showRankingReport" class="panel-surface p-5">
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <section v-if="showRankingReport" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
           <div>
-            <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Visualización ejecutiva</p>
-            <h3 class="text-lg font-semibold text-slate-900">Gráfico comparativo de puntuaciones</h3>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Visualización ejecutiva</p>
+            <h3 class="text-base font-bold text-slate-800 mt-0.5">Gráfico comparativo de puntuaciones</h3>
           </div>
-          <p class="text-xs text-slate-500">Top {{ chartRows.length }} comparsas por puntaje total</p>
+          <p class="text-xs font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full">Top {{ chartRows.length }} comparsas por puntaje total</p>
         </div>
 
-        <div class="mt-4 overflow-x-auto">
-          <div class="min-w-[760px] rounded-2xl border border-slate-200 bg-white p-4">
+        <div class="overflow-x-auto">
+          <div class="min-w-[760px] rounded-xl border border-slate-100 bg-slate-50/30 p-4">
             <svg :viewBox="`0 0 ${chart.width} ${chart.height}`" class="h-[280px] w-full">
               <defs>
-                <linearGradient id="scoreBar" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#1d4ed8" />
-                  <stop offset="50%" stop-color="#0f766e" />
-                  <stop offset="100%" stop-color="#d97706" />
+                <linearGradient id="scoreBar" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#6F42C1" />
+                  <stop offset="100%" stop-color="#007BFF" />
                 </linearGradient>
                 <linearGradient id="chartBg" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#eff6ff" />
-                  <stop offset="100%" stop-color="#fffbeb" />
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="100%" stop-color="#f8fafc" />
                 </linearGradient>
               </defs>
 
-              <rect x="0" y="0" :width="chart.width" :height="chart.height" rx="18" fill="url(#chartBg)" />
+              <rect x="0" y="0" :width="chart.width" :height="chart.height" rx="12" fill="url(#chartBg)" />
 
               <g v-for="tick in chartTicks" :key="`tick-${tick.value}`">
-                <line
-                  :x1="chart.plotLeft"
-                  :x2="chart.plotRight"
-                  :y1="tick.y"
-                  :y2="tick.y"
-                  stroke="#cbd5e1"
-                  stroke-dasharray="4 5"
-                  stroke-width="1"
-                />
-                <text
-                  :x="chart.plotLeft - 10"
-                  :y="tick.y + 4"
-                  text-anchor="end"
-                  font-size="11"
-                  fill="#64748b"
-                >
+                <line :x1="chart.plotLeft" :x2="chart.plotRight" :y1="tick.y" :y2="tick.y" stroke="#e2e8f0" stroke-dasharray="4 4" stroke-width="1" />
+                <text :x="chart.plotLeft - 12" :y="tick.y + 4" text-anchor="end" font-size="11" font-weight="600" fill="#94a3b8">
                   {{ tick.value }}
                 </text>
               </g>
 
               <g>
-                <line
-                  :x1="chart.plotLeft"
-                  :x2="chart.plotLeft"
-                  :y1="chart.plotTop"
-                  :y2="chart.plotBottom"
-                  stroke="#94a3b8"
-                  stroke-width="1.2"
-                />
-                <line
-                  :x1="chart.plotLeft"
-                  :x2="chart.plotRight"
-                  :y1="chart.plotBottom"
-                  :y2="chart.plotBottom"
-                  stroke="#94a3b8"
-                  stroke-width="1.2"
-                />
+                <line :x1="chart.plotLeft" :x2="chart.plotLeft" :y1="chart.plotTop" :y2="chart.plotBottom" stroke="#cbd5e1" stroke-width="1.2" />
+                <line :x1="chart.plotLeft" :x2="chart.plotRight" :y1="chart.plotBottom" :y2="chart.plotBottom" stroke="#cbd5e1" stroke-width="1.2" />
               </g>
 
               <g v-for="(bar, idx) in chartBars" :key="bar.id">
-                <text
-                  :x="bar.x + bar.width / 2"
-                  :y="chart.plotBottom + 18"
-                  text-anchor="middle"
-                  font-size="11"
-                  fill="#475569"
-                >
+                <text :x="bar.x + bar.width / 2" :y="chart.plotBottom + 18" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">
                   {{ idx + 1 }}
                 </text>
-
-                <rect
-                  :x="bar.x"
-                  :y="bar.y"
-                  :width="bar.width"
-                  :height="bar.height"
-                  rx="10"
-                  fill="url(#scoreBar)"
-                  opacity="0.95"
-                />
-
-                <rect
-                  :x="bar.x"
-                  :y="bar.y"
-                  :width="bar.width"
-                  :height="10"
-                  rx="10"
-                  fill="#ffffff"
-                  opacity="0.22"
-                />
-
-                <text
-                  :x="bar.x + bar.width / 2"
-                  :y="bar.y - 8"
-                  text-anchor="middle"
-                  font-size="12"
-                  font-weight="700"
-                  fill="#0f172a"
-                >
+                <rect :x="bar.x" :y="bar.y" :width="bar.width" :height="bar.height" rx="6" fill="url(#scoreBar)" opacity="0.95" />
+                <text :x="bar.x + bar.width / 2" :y="bar.y - 8" text-anchor="middle" font-size="12" font-weight="800" fill="#1e293b">
                   {{ bar.score }}
                 </text>
               </g>
             </svg>
 
-            <div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
-              <div
-                v-for="(row, idx) in chartRows"
-                :key="row.troupe_id"
-                class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
-              >
-                <div class="min-w-0">
-                  <div class="font-medium text-slate-900">#{{ idx + 1 }} · {{ row.troupe_name }}</div>
-                  <div class="text-xs text-slate-500">Desfile #{{ displayParadeNumber(row.parade_number) }}</div>
+            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div v-for="(row, idx) in chartRows" :key="row.troupe_id" class="flex items-center justify-between rounded-xl border border-slate-200/70 bg-white px-4 py-2.5 shadow-inner-sm">
+                <div class="min-w-0 pr-2">
+                  <div class="font-bold text-slate-800 text-xs truncate">#{{ idx + 1 }} · {{ row.troupe_name }}</div>
+                  <div class="text-[10px] font-semibold text-slate-400 mt-0.5">Desfile #{{ displayParadeNumber(row.parade_number) }}</div>
                 </div>
-                <div class="text-right">
-                  <div class="font-semibold text-slate-900">{{ row.total_score }}</div>
-                  <div class="text-xs text-slate-500">puntos</div>
+                <div class="text-right flex-shrink-0">
+                  <span class="font-extrabold text-sm text-[#6F42C1]">{{ row.total_score }}</span>
+                  <span class="text-[10px] block font-bold text-slate-400">pts</span>
                 </div>
               </div>
             </div>
@@ -400,160 +323,128 @@
         </div>
       </section>
 
-      <section v-if="showWinnersReport" class="panel-surface p-5">
-        <div class="flex items-center justify-between gap-3">
+      <section v-if="showWinnersReport" class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 px-5 py-4 bg-slate-50/20">
           <div>
-            <h3 class="font-semibold text-slate-900">Listado de ganadores</h3>
-            <p class="text-sm text-slate-600">Vista por categoría con 1er, 2do y 3er lugar.</p>
+            <h3 class="font-bold text-slate-800 text-sm">Listado de ganadores</h3>
+            <p class="text-xs text-slate-500">Vista consolidada de podios por categoría (1er, 2do y 3er lugar).</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button
-              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
-              :disabled="!ranking.length"
-              @click="exportWinnersListPDF"
-            >
-              Descargar listado
-            </button>
-            <button
-              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
-              :disabled="categoryId === 0"
-              @click="exportCategoryWinnersPDF"
-            >
-              Descargar categoría
-            </button>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition" :disabled="!ranking.length" @click="exportWinnersListPDF">Descargar listado</button>
+            <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition" :disabled="categoryId === 0" @click="exportCategoryWinnersPDF">Descargar categoría</button>
           </div>
         </div>
 
-        <div class="mt-4 overflow-auto">
-          <table class="min-w-[760px] w-full text-sm">
-            <thead class="bg-slate-100/80 text-left text-slate-700">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm text-slate-600">
+            <thead class="bg-slate-50 text-slate-900 border-b border-slate-200">
               <tr>
-                <th class="p-2.5">Categoría</th>
-                <th class="p-2.5">1er lugar</th>
-                <th class="p-2.5">2do lugar</th>
-                <th class="p-2.5">3er lugar</th>
+                <th class="px-5 py-3 font-bold">Categoría</th>
+                <th class="px-5 py-3 font-bold text-amber-700">🥇 1er lugar</th>
+                <th class="px-5 py-3 font-bold text-slate-700">🥈 2do lugar</th>
+                <th class="px-5 py-3 font-bold text-orange-700">🥉 3er lugar</th>
               </tr>
             </thead>
-            <tbody>
-              <tr v-for="row in winnersPreviewRows" :key="`win-${row.category_name}`" class="border-t border-slate-100">
-                <td class="p-2.5 font-medium text-slate-900">{{ row.category_name }}</td>
-                <td class="p-2.5 text-slate-700">{{ row.first }}</td>
-                <td class="p-2.5 text-slate-700">{{ row.second }}</td>
-                <td class="p-2.5 text-slate-700">{{ row.third }}</td>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="row in winnersPreviewRows" :key="`win-${row.category_name}`" class="hover:bg-slate-50/50 transition">
+                <td class="px-5 py-3 font-bold text-slate-800">{{ row.category_name }}</td>
+                <td class="px-5 py-3 font-semibold text-slate-900">{{ row.first }}</td>
+                <td class="px-5 py-3 text-slate-600">{{ row.second }}</td>
+                <td class="px-5 py-3 text-slate-600">{{ row.third }}</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section v-if="showJudgeMatrixReport" class="panel-surface p-5">
-        <div class="flex items-center justify-between gap-3">
+      <section v-if="showJudgeMatrixReport" class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 px-5 py-4 bg-slate-50/20">
           <div>
-            <h3 class="font-semibold text-slate-900">Reporte por categoría y jurado</h3>
-            <p class="text-sm text-slate-600">NUMERO, COMPARSA, columnas por jurado y total.</p>
+            <h3 class="font-bold text-slate-800 text-sm">Reporte cruzado por categoría y jurado</h3>
+            <p class="text-xs text-slate-500">Listado de comparsas mapeado fila por fila con las puntuaciones individuales.</p>
           </div>
-          <button
-            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
-            :disabled="!judgeMatrixRows.length"
-            @click="exportJudgeMatrixPDF"
-          >
-            Descargar reporte
-          </button>
+          <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition" :disabled="!judgeMatrixRows.length" @click="exportJudgeMatrixPDF">Descargar matriz</button>
         </div>
 
-        <div class="mt-4 overflow-auto">
-          <table class="min-w-[980px] w-full text-sm">
-            <thead class="bg-slate-100/80 text-left text-slate-700">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm text-slate-600 min-w-[980px]">
+            <thead class="bg-slate-50 text-slate-900 border-b border-slate-200">
               <tr>
-                <th v-if="categoryId === 0" class="p-2.5">Categoría</th>
-                <th class="p-2.5">NUMERO</th>
-                <th class="p-2.5">COMPARSA</th>
-                <th v-for="j in judgeMatrixHeader" :key="`head-${j}`" class="p-2.5">{{ j }}</th>
-                <th class="p-2.5 text-right">TOTAL</th>
+                <th v-if="categoryId === 0" class="px-4 py-3 font-bold">Categoría</th>
+                <th class="px-4 py-3 font-bold">Número</th>
+                <th class="px-4 py-3 font-bold">Comparsa</th>
+                <th v-for="j in judgeMatrixHeader" :key="`head-${j}`" class="px-4 py-3 font-bold text-slate-500">{{ j }}</th>
+                <th class="px-4 py-3 font-bold text-right text-[#6F42C1]">Total</th>
               </tr>
             </thead>
-            <tbody>
-              <tr
-                v-for="row in judgeMatrixRows"
-                :key="`mx-${row.category_name}-${row.parade_number}-${row.troupe_name}`"
-                class="border-t border-slate-100"
-              >
-                <td v-if="categoryId === 0" class="p-2.5 text-slate-900">{{ row.category_name || "-" }}</td>
-                <td class="p-2.5 text-slate-900">{{ displayParadeNumber(row.parade_number) }}</td>
-                <td class="p-2.5 font-medium text-slate-900">{{ row.troupe_name }}</td>
-                <td
-                  v-for="j in row.judge_scores"
-                  :key="`mx-${row.troupe_name}-${j.judge_name}`"
-                  class="p-2.5 text-slate-700"
-                >
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="row in judgeMatrixRows" :key="`mx-${row.category_name}-${row.parade_number}-${row.troupe_name}`" class="hover:bg-slate-50/50 transition">
+                <td v-if="categoryId === 0" class="px-4 py-3 font-semibold text-slate-600 text-xs">{{ row.category_name || "-" }}</td>
+                <td class="px-4 py-3 font-mono text-xs text-slate-400">{{ displayParadeNumber(row.parade_number) }}</td>
+                <td class="px-4 py-3 font-bold text-slate-800">{{ row.troupe_name }}</td>
+                <td v-for="j in row.judge_scores" :key="`mx-${row.troupe_name}-${j.judge_name}`" class="px-4 py-3 font-semibold text-slate-700">
                   {{ j.score }}
                 </td>
-                <td class="p-2.5 text-right font-semibold text-slate-900">{{ row.total_score }}</td>
+                <td class="px-4 py-3 text-right font-black text-slate-900">{{ row.total_score }}</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section v-if="showPerJudgeReport" class="panel-surface p-5">
-        <div class="flex items-center justify-between gap-3">
+      <section v-if="showPerJudgeReport" class="rounded-xl border border-slate-200 bg-white shadow-sm p-5 space-y-4">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-3">
           <div>
-            <h3 class="font-semibold text-slate-900">Detalle por jurado</h3>
-            <p class="text-sm text-slate-600">Transparencia de calificaciones por comparsa y criterio.</p>
+            <h3 class="font-bold text-slate-800 text-sm">Detalle desglosado por jurado</h3>
+            <p class="text-xs text-slate-500">Transparencia y auditoría de calificaciones por comparsa y cada criterio evaluado.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button
-              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"
-              :disabled="!perJudge.length"
-              @click="exportPerJudgePDF"
-            >
-              Descargar detalle
-            </button>
-            <button class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" @click="toggleAllJudges">
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition" :disabled="!perJudge.length" @click="exportPerJudgePDF">Descargar detalle</button>
+            <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition" @click="toggleAllJudges">
               {{ allExpanded ? "Contraer todo" : "Expandir todo" }}
             </button>
           </div>
         </div>
 
-        <div class="mt-4 space-y-3">
-          <div v-for="j in perJudge" :key="j.judge_id" class="rounded-2xl border border-slate-200 bg-white">
+        <div class="space-y-3">
+          <div v-for="j in perJudge" :key="j.judge_id" class="rounded-xl border border-slate-200 bg-white overflow-hidden transition-all shadow-sm">
             <button
-              class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+              class="flex w-full items-center justify-between gap-3 px-5 py-4 bg-slate-50/50 hover:bg-slate-50/80 transition text-left"
               @click="toggleJudge(j.judge_id)"
               type="button"
             >
               <div>
-                <p class="font-semibold text-slate-900">{{ j.judge_name }}</p>
-                <p class="text-xs text-slate-500">{{ j.rows?.length || 0 }} comparsas calificadas</p>
+                <p class="font-bold text-slate-800 text-sm">{{ j.judge_name }}</p>
+                <p class="text-xs text-slate-400 font-medium mt-0.5">{{ j.rows?.length || 0 }} comparsas calificadas</p>
               </div>
-              <span class="text-sm font-medium text-slate-600">{{ isJudgeExpanded(j.judge_id) ? "Ocultar" : "Ver detalle" }}</span>
+              <span class="text-xs font-bold text-[#007BFF] bg-blue-50 px-3 py-1 rounded-full border border-blue-100 shadow-sm">{{ isJudgeExpanded(j.judge_id) ? "Ocultar" : "Ver detalle" }}</span>
             </button>
 
-            <div v-if="isJudgeExpanded(j.judge_id)" class="border-t border-slate-100 p-4">
-              <div class="overflow-auto">
-                <table class="min-w-[760px] w-full text-sm">
-                  <thead class="bg-slate-100/80 text-left text-slate-700">
+            <div v-if="isJudgeExpanded(j.judge_id)" class="border-t border-slate-100 p-4 bg-white">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm text-slate-600 min-w-[760px]">
+                  <thead class="bg-slate-50 text-slate-900 border-b border-slate-200">
                     <tr>
-                      <th class="p-2.5">Comparsa</th>
-                      <th class="p-2.5">Categoría</th>
-                      <th class="p-2.5">Total</th>
-                      <th class="p-2.5">Detalle</th>
+                      <th class="px-4 py-2.5 font-bold">Comparsa</th>
+                      <th class="px-4 py-2.5 font-bold">Categoría</th>
+                      <th class="px-4 py-2.5 font-bold">Total</th>
+                      <th class="px-4 py-2.5 font-bold">Criterios Individuales</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    <tr v-for="row in j.rows" :key="row.troupe_id" class="border-t border-slate-100 align-top">
-                      <td class="p-2.5 font-medium text-slate-900">{{ row.troupe_name }}</td>
-                      <td class="p-2.5 text-slate-700">{{ row.category_name || "-" }}</td>
-                      <td class="p-2.5 font-semibold text-slate-900">{{ row.total }}</td>
-                      <td class="p-2.5">
+                  <tbody class="divide-y divide-slate-100">
+                    <tr v-for="row in j.rows" :key="row.troupe_id" class="align-middle">
+                      <td class="px-4 py-3 font-semibold text-slate-800">{{ row.troupe_name }}</td>
+                      <td class="px-4 py-3 text-xs text-slate-500 font-medium">{{ row.category_name || "-" }}</td>
+                      <td class="px-4 py-3 font-bold text-slate-900">{{ row.total }}</td>
+                      <td class="px-4 py-3">
                         <div class="flex flex-wrap gap-1.5">
                           <span
                             v-for="c in row.by_criterion"
                             :key="c.criterion_id"
-                            class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs"
+                            class="inline-flex items-center gap-1.5 rounded-md bg-slate-50 border border-slate-100 px-2.5 py-1 text-xs font-medium"
                           >
-                            <span class="text-slate-600">{{ c.criterion_name }}</span>
-                            <b class="text-slate-900">{{ c.score }}</b>
+                            <span class="text-slate-500">{{ c.criterion_name }}</span>
+                            <b class="text-slate-900 bg-slate-200/60 px-1 rounded font-bold">{{ c.score }}</b>
                           </span>
                         </div>
                       </td>
@@ -567,14 +458,14 @@
       </section>
     </template>
 
-    <div v-if="!st.loading && !ranking.length && !st.error" class="panel-surface p-5 text-sm text-slate-600">
-      No hay resultados para la selección actual.
+    <div v-if="!st.loading && !ranking.length && !st.error" class="text-sm font-medium text-slate-500 text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+      No hay resultados consolidados para la selección actual.
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import { useCategoriesStore } from "@/stores/categories"
 import { useResultsStore } from "@/stores/results"
 import { useAuthStore } from "@/stores/auth"
@@ -657,15 +548,17 @@ const judgeMatrixRows = computed(() => {
   })
 
   return ranking.value.map((row: any) => ({
+    category_id: Number(row.category_id || 0),
     category_name: String(row.category_name || ""),
+    troupe_id: Number(row.troupe_id || 0),
     parade_number: row.parade_number ?? "",
     troupe_name: String(row.troupe_name || "-"),
     total_score: Number(row.total_score || 0),
-      judge_scores: judgeColumns.value.map((judge) => ({
-        judge_name: judge.judge_name,
-        score: Number(scoreMap.get(`${Number(row.troupe_id)}__${judge.judge_id}`) || 0),
-      })),
-    }))
+    judge_scores: judgeColumns.value.map((judge) => ({
+      judge_name: judge.judge_name,
+      score: Number(scoreMap.get(`${Number(row.troupe_id)}__${judge.judge_id}`) || 0),
+    })),
+  }))
 })
 
 const winnersPreviewRows = computed(() => {
@@ -701,9 +594,9 @@ const podiumSlots = computed(() => {
   const second = ranking.value[1]
   const third = ranking.value[2]
   return [
-    { label: "2do lugar", item: second, cardClass: "border-slate-200 bg-slate-50", textClass: "text-slate-600" },
-    { label: "1er lugar", item: first, cardClass: "border-amber-200 bg-amber-50", textClass: "text-amber-700" },
-    { label: "3er lugar", item: third, cardClass: "border-orange-200 bg-orange-50", textClass: "text-orange-700" },
+    { label: "2do lugar", item: second, cardClass: "border-slate-200 bg-slate-50/50", textClass: "text-slate-500 font-bold" },
+    { label: "1er lugar", item: first, cardClass: "border-amber-200 bg-amber-50/50 ring-1 ring-amber-300", textClass: "text-amber-700 font-black" },
+    { label: "3er lugar", item: third, cardClass: "border-orange-200 bg-orange-50/40", textClass: "text-orange-700 font-bold" },
   ]
 })
 
@@ -800,7 +693,7 @@ function rankBadgeClass(idx: number) {
   if (idx === 0) return "bg-amber-100 text-amber-800"
   if (idx === 1) return "bg-slate-200 text-slate-700"
   if (idx === 2) return "bg-orange-100 text-orange-800"
-  return "bg-slate-100 text-slate-700"
+  return "bg-slate-100 text-slate-600"
 }
 
 function displayParadeNumber(value: unknown) {
@@ -850,8 +743,8 @@ const chartBars = computed(() => {
   const c = chart.value
   const plotWidth = c.plotRight - c.plotLeft
   const plotHeight = c.plotBottom - c.plotTop
-  const gap = 10
-  const barWidth = Math.max(22, (plotWidth - gap * (rows.length - 1)) / rows.length)
+  const gap = 14
+  const barWidth = Math.max(26, (plotWidth - gap * (rows.length - 1)) / rows.length)
 
   return rows.map((row, idx) => {
     const score = Number(row.total_score || 0)
@@ -894,7 +787,6 @@ async function reload() {
     if (typeof (st as any).fetchAllResults === "function") {
       await (st as any).fetchAllResults()
     } else {
-      // Fallback para instancias viejas del store durante HMR.
       st.loading = true
       st.error = ""
       try {
@@ -922,14 +814,14 @@ function exportPDF() {
   const generatedAt = new Date().toLocaleString()
 
   doc.setFontSize(14)
-  doc.text("Reporte de Premiacion Carnaval", 40, 40)
+  doc.text("Reporte de Premiación Carnaval", 40, 40)
   doc.setFontSize(10)
   doc.text(`Generado: ${generatedAt}`, 40, 58)
   doc.text(`Filtro: ${filterSummary.value}`, 40, 72)
 
   const grouped = new Map<string, any[]>()
   rows.forEach((r: any) => {
-    const categoryName = String(r.category_name || "Sin categoria")
+    const categoryName = String(r.category_name || "Sin categoría")
     if (!grouped.has(categoryName)) grouped.set(categoryName, [])
     grouped.get(categoryName)!.push(r)
   })
@@ -955,7 +847,7 @@ function exportPDF() {
 
   autoTable(doc, {
     startY: 90,
-    head: [["Categoria", "Premio", "Comparsa", "Puntaje"]],
+    head: [["Categoría", "Premio", "Comparsa", "Puntaje"]],
     body: awardsBody,
     styles: { fontSize: 9, cellPadding: 5 },
     headStyles: { fillColor: [30, 41, 59] },
@@ -973,7 +865,7 @@ function exportPDF() {
 
   autoTable(doc, {
     startY: nextY + 8,
-    head: [["Reconocimiento", "Comparsa", "Categoria", "Puntaje"]],
+    head: [["Reconocimiento", "Comparsa", "Categoría", "Puntaje"]],
     body: [[
       "Gran Premio Carnaval",
       String(grand?.troupe_name || "-"),
@@ -1036,7 +928,7 @@ function exportWinnersListPDF() {
     doc.rect(colScoreX - 8, y - 10, rightX - (colScoreX - 8), 20, "F")
     doc.setFontSize(10)
     doc.setFont("helvetica", "bold")
-    doc.text("Calificacion", colScoreX, y + 4)
+    doc.text("Calificación", colScoreX, y + 4)
     doc.text("Nombre de la Comparsa", colNameX, y + 4)
     y += 18
   }
@@ -1044,7 +936,7 @@ function exportWinnersListPDF() {
 
   const grouped = new Map<string, any[]>()
   rows.forEach((r: any) => {
-    const categoryName = String(r.category_name || "Sin categoria")
+    const categoryName = String(r.category_name || "Sin categoría")
     if (!grouped.has(categoryName)) grouped.set(categoryName, [])
     grouped.get(categoryName)!.push(r)
   })
@@ -1148,7 +1040,7 @@ async function exportCategoryWinnersPDF() {
     return
   }
 
-  const categoryName = selectedCategory.value?.name || st.category?.name || "Sin categoria"
+  const categoryName = selectedCategory.value?.name || st.category?.name || "Sin categoría"
   const orderedRows = rows
     .slice()
     .sort((a: any, b: any) => Number(b.total_score || 0) - Number(a.total_score || 0))
@@ -1156,7 +1048,6 @@ async function exportCategoryWinnersPDF() {
 
   const doc = new jsPDF({ unit: "pt", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
-  const pageHeight = doc.internal.pageSize.getHeight()
   const marginX = 46
   const rightX = pageWidth - marginX
   const colorGreen = [22, 128, 71] as const
@@ -1227,7 +1118,7 @@ function exportRankingPDF() {
   const doc = new jsPDF({ unit: "pt", format: "a4" })
   const generatedAt = new Date().toLocaleString()
   doc.setFontSize(14)
-  doc.text("Ranking consolidado", 40, 40)
+  doc.text("Ranking Consolidado", 40, 40)
   doc.setFontSize(10)
   doc.text(`Generado: ${generatedAt}`, 40, 58)
   doc.text(`Filtro: ${filterSummary.value}`, 40, 72)
@@ -1243,7 +1134,7 @@ function exportRankingPDF() {
 
   autoTable(doc, {
     startY: 88,
-    head: [["Lugar", "NUMERO", "COMPARSA", "CATEGORIA", "TOTAL", "JURADOS"]],
+    head: [["Lugar", "NÚMERO", "COMPARSA", "CATEGORÍA", "TOTAL", "JURADOS"]],
     body,
     styles: { fontSize: 9, cellPadding: 4 },
     headStyles: { fillColor: [30, 41, 59] },
@@ -1286,12 +1177,12 @@ async function exportJudgeMatrixPDF() {
     ? Array.from(
         allJudgeMatrixRows.reduce((map, row) => {
           const key = String(row.category_id || 0)
-          if (!map.has(key)) map.set(key, { categoryId: row.category_id, categoryName: row.category_name || "Sin categoria", rows: [] as any[] })
+          if (!map.has(key)) map.set(key, { categoryId: row.category_id, categoryName: row.category_name || "Sin categoría", rows: [] as any[] })
           map.get(key)!.rows.push(row)
           return map
         }, new Map<string, { categoryId: number; categoryName: string; rows: any[] }>()).values()
       )
-    : [{ categoryId: categoryId.value, categoryName: activeCategoryName.value || "Sin categoria", rows: allJudgeMatrixRows }]
+    : [{ categoryId: categoryId.value, categoryName: activeCategoryName.value || "Sin categoría", rows: allJudgeMatrixRows }]
 
   const categoryJudgeMap = new Map<number, string[]>()
   await Promise.all(
@@ -1314,12 +1205,12 @@ async function exportJudgeMatrixPDF() {
     if (index > 0) doc.addPage()
 
     doc.setFontSize(14)
-    doc.text("Reporte por categoria y jurado", 40, 40)
+    doc.text("Reporte por categoría y jurado", 40, 40)
     doc.setFontSize(10)
     doc.text(`Generado: ${generatedAt}`, 40, 58)
-    doc.text(`Categoria: ${categoryName}`, 40, 72)
+    doc.text(`Categoría: ${categoryName}`, 40, 72)
 
-    const head = ["NUMERO", "COMPARSA", ...judgeNames, "TOTAL"]
+    const head = ["NÚMERO", "COMPARSA", ...judgeNames, "TOTAL"]
     const body = rows.map((row) => [
       String(displayParadeNumber(row.parade_number)),
       String(row.troupe_name || "-"),
@@ -1383,7 +1274,7 @@ function exportPerJudgePDF() {
 
   autoTable(doc, {
     startY: 88,
-    head: [["JURADO", "CATEGORIA", "NUMERO", "COMPARSA", "TOTAL", "DETALLE"]],
+    head: [["JURADO", "CATEGORÍA", "NÚMERO", "COMPARSA", "TOTAL", "DETALLE"]],
     body,
     styles: { fontSize: 8, cellPadding: 4 },
     headStyles: { fillColor: [30, 41, 59] },
@@ -1420,7 +1311,7 @@ function exportMaskReportPDF() {
   doc.text(`DESFILE NACIONAL DE CARNAVAL ${eventYear}`, pageWidth / 2, y, { align: "center" })
   y += 16
   doc.setFontSize(15)
-  doc.text("LISTA DE GANADORES DE MASCARA", pageWidth / 2, y, { align: "center" })
+  doc.text("LISTA DE GANADORES DE MÁSCARA", pageWidth / 2, y, { align: "center" })
   y += 18
   doc.setFontSize(10)
   doc.setFont("helvetica", "normal")
@@ -1432,11 +1323,11 @@ function exportMaskReportPDF() {
   doc.setFontSize(10)
   doc.setFont("helvetica", "bold")
   doc.text("Provincia", colProvinceX, y + 4)
-  doc.text("Mascara", colMaskX, y + 4)
+  doc.text("Máscara", colMaskX, y + 4)
   y += 18
 
   const winners = [
-    ["1er Lugar", "Santiago", "Un Caballo Lechon en Heno"],
+    ["1er Lugar", "Santiago", "Un Caballo Lechón en Heno"],
     ["2do Lugar", "La Vega", "Diablo Real"],
     ["3er Lugar", "San Juan", "Las 21 Divisiones"],
   ] as const
@@ -1453,9 +1344,9 @@ function exportMaskReportPDF() {
 
   const footerY = Math.max(y + 48, pageHeight - 220)
   const signatures = Array.from(new Set([
-    "Ana Maria Henriquez",
+    "Ana María Henríquez",
     "Awilda Reyes",
-    "Edis Sanchez",
+    "Edis Sánchez",
     String(auth.president?.name || "").trim(),
   ].filter(Boolean)))
   drawSignatureBlocks(doc, signatures, footerY, marginX, rightX, 80)
@@ -1525,7 +1416,7 @@ function exportGrandPrizePDF() {
   y += 42
   doc.setFont("helvetica", "normal")
   doc.setFontSize(11)
-  doc.text(`Categoria: ${String(grand?.category_name ?? "-")}`, colLabelX, y)
+  doc.text(`Categoría: ${String(grand?.category_name ?? "-")}`, colLabelX, y)
   y += 72
 
   if (judges.length) {
@@ -1540,3 +1431,16 @@ function printCurrentView() {
   window.print()
 }
 </script>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 10px;
+}
+</style>

@@ -1,97 +1,111 @@
 <template>
-  <div class="space-y-5">
-    <section class="panel-surface p-5">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p class="text-xs uppercase tracking-[0.16em] text-slate-500">Consulta de asignaciones</p>
-          <h2 class="text-xl font-semibold text-slate-900">Categorías y jurados asignados</h2>
-          <p class="mt-1 text-sm text-slate-600">Visualiza qué jurados y qué comparsas tiene cada categoría, y qué categorías tiene cada jurado.</p>
-        </div>
-        <button class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm" @click="loadAll">
-          Refrescar
-        </button>
+  <div class="space-y-8 w-full">
+    
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-widest text-[#6F42C1]">Consulta de asignaciones</p>
+        <h2 class="text-xl font-bold text-slate-800 tracking-tight mt-0.5">Categorías y jurados asignados</h2>
+        <p class="text-sm text-slate-500 mt-1">Visualiza qué jurados y qué comparsas tiene cada categoría, y qué categorías tiene cada jurado.</p>
       </div>
-    </section>
+      <button 
+        class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:ring-2 focus:ring-slate-200 flex-shrink-0" 
+        @click="loadAll"
+      >
+        Refrescar
+      </button>
+    </div>
 
-    <div v-if="loading" class="panel-surface p-4 text-sm text-slate-600">Cargando asignaciones...</div>
-    <div v-else-if="error" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ error }}</div>
+    <div v-if="loading" class="flex items-center gap-2 text-sm font-medium text-slate-500">
+      <span class="animate-pulse h-2 w-2 rounded-full bg-[#007BFF]"></span> Cargando asignaciones...
+    </div>
+    <div v-else-if="error" class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-600">
+      {{ error }}
+    </div>
 
     <template v-else>
-      <section class="panel-surface p-5">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <h3 class="font-semibold text-slate-900">Por categoría</h3>
-            <p class="text-sm text-slate-600">Cada categoría con los jurados que tiene asignados.</p>
-          </div>
+      <section class="space-y-4">
+        <div class="border-l-4 border-[#6F42C1] pl-3">
+          <h3 class="text-base font-bold text-slate-800">Por categoría</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Cada categoría con los jurados que tiene asignados.</p>
         </div>
 
-        <div class="mt-4 grid gap-4 xl:grid-cols-2">
-          <div v-for="category in categoryAssignments" :key="category.id" class="rounded-2xl border border-slate-200 bg-white p-4">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <h4 class="font-semibold text-slate-900">{{ category.name }}</h4>
-                <p class="text-sm text-slate-600">{{ category.province_name || "Sin provincia" }}</p>
-              </div>
-              <span
-                class="inline-flex rounded-full px-3 py-1 text-xs font-semibold"
-                :class="category.is_closed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
-              >
-                {{ category.is_closed ? "Cerrada" : "Abierta" }}
-              </span>
-            </div>
-
-            <div class="mt-4 space-y-2">
-              <div v-for="judge in category.judges" :key="judge.id" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                <p class="text-sm font-medium text-slate-900">
-                  {{ judge.name }}
-                  <span v-if="judge.is_president" class="ml-2 text-xs text-amber-700">(Presidente)</span>
-                </p>
-                <p class="text-xs text-slate-600">{{ judge.email }}</p>
-              </div>
-              <div v-if="!category.judges.length" class="text-sm text-slate-600">Sin jurados asignados.</div>
-            </div>
-
-            <div class="mt-5">
-              <p class="text-sm font-semibold text-slate-900">Comparsas</p>
-              <div class="mt-3 space-y-2">
-                <div v-for="troupe in category.troupes" :key="troupe.id" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                  <p class="text-sm font-medium text-slate-900">#{{ troupe.parade_number }} - {{ troupe.name }}</p>
-                  <p class="text-xs text-slate-600">{{ troupe.province_name || "Sin provincia" }}</p>
+        <div class="grid gap-6 md:grid-cols-2">
+          <div v-for="category in categoryAssignments" :key="category.id" class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h4 class="font-bold text-slate-900 text-base leading-tight">{{ category.name }}</h4>
+                  <p class="text-xs font-medium text-slate-400 mt-1">{{ category.province_name || "Sin provincia" }}</p>
                 </div>
-                <div v-if="!category.troupes.length" class="text-sm text-slate-600">Sin comparsas registradas.</div>
+                <span
+                  class="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider flex-shrink-0"
+                  :class="category.is_closed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                >
+                  {{ category.is_closed ? "Cerrada" : "Abierta" }}
+                </span>
+              </div>
+
+              <div class="mt-4">
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Jurados</p>
+                <div class="space-y-2">
+                  <div v-for="judge in category.judges" :key="judge.id" class="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2">
+                    <p class="text-sm font-semibold text-slate-800">
+                      {{ judge.name }}
+                      <span v-if="judge.is_president" class="ml-1.5 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800">Presidente</span>
+                    </p>
+                    <p class="text-xs text-slate-500 font-mono mt-0.5">{{ judge.email }}</p>
+                  </div>
+                  <div v-if="!category.judges.length" class="text-xs text-slate-400 italic py-1">Sin jurados asignados.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 border-t border-slate-100 pt-4">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Comparsas</p>
+              <div class="space-y-2 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
+                <div v-for="troupe in category.troupes" :key="troupe.id" class="rounded-lg border border-slate-100 bg-slate-50/50 px-3 py-2 flex items-center justify-between gap-2">
+                  <div>
+                    <p class="text-sm font-medium text-slate-800"><span class="font-bold text-[#007BFF]">#{{ troupe.parade_number }}</span> - {{ troupe.name }}</p>
+                    <p class="text-xs text-slate-400 mt-0.5">{{ troupe.province_name || "Sin provincia" }}</p>
+                  </div>
+                </div>
+                <div v-if="!category.troupes.length" class="text-xs text-slate-400 italic py-1">Sin comparsas registradas.</div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="panel-surface p-5">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <h3 class="font-semibold text-slate-900">Por jurado</h3>
-            <p class="text-sm text-slate-600">Cada jurado con las categorías que tiene asignadas.</p>
-          </div>
+      <section class="space-y-4 pt-4 border-t border-slate-100">
+        <div class="border-l-4 border-[#007BFF] pl-3">
+          <h3 class="text-base font-bold text-slate-800">Por jurado</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Cada jurado con las categorías que tiene asignadas.</p>
         </div>
 
-        <div class="mt-4 grid gap-4 xl:grid-cols-2">
-          <div v-for="judge in judgeAssignments" :key="judge.id" class="rounded-2xl border border-slate-200 bg-white p-4">
-            <div>
-              <h4 class="font-semibold text-slate-900">
-                {{ judge.name }}
-                <span v-if="judge.is_president" class="ml-2 text-xs text-amber-700">(Presidente)</span>
-              </h4>
-              <p class="text-sm text-slate-600">{{ judge.email }}</p>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div v-for="judge in judgeAssignments" :key="judge.id" class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h4 class="font-bold text-slate-900 text-base leading-tight">
+                  {{ judge.name }}
+                  <span v-if="judge.is_president" class="ml-2 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800">Presidente</span>
+                </h4>
+                <p class="text-xs font-medium text-slate-400 font-mono mt-1">{{ judge.email }}</p>
+              </div>
             </div>
 
-            <div class="mt-4 flex flex-wrap gap-2">
-              <span
-                v-for="category in judge.categories"
-                :key="category.id"
-                class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700"
-              >
-                {{ category.name }}
-              </span>
-              <div v-if="!judge.categories.length" class="text-sm text-slate-600">Sin categorías asignadas.</div>
+            <div class="mt-4">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Categorías asignadas</p>
+              <div class="flex flex-wrap gap-2">
+                <span
+                  v-for="category in judge.categories"
+                  :key="category.id"
+                  class="inline-flex items-center rounded-lg bg-blue-50 border border-blue-100/50 px-3 py-1.5 text-xs font-semibold text-[#007BFF]"
+                >
+                  {{ category.name }}
+                </span>
+                <div v-if="!judge.categories.length" class="text-xs text-slate-400 italic py-1">Sin categorías asignadas.</div>
+              </div>
             </div>
           </div>
         </div>
@@ -205,3 +219,16 @@ async function loadAll() {
   }
 }
 </script>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #e2e8f0;
+  border-radius: 10px;
+}
+</style>

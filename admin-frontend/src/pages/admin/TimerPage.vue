@@ -1,235 +1,184 @@
 <template>
-  <div class="space-y-5">
-    <section class="panel-surface overflow-hidden">
-      <div class="bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 px-5 py-5 text-white">
-        <p class="text-xs uppercase tracking-[0.16em] text-white/80">Control de tiempo</p>
-        <h2 class="mt-1 text-xl font-semibold">Cronómetro de comparsas</h2>
-        <p class="mt-1 text-sm text-white/90">
-          Conteo oficial de 10 minutos por comparsa con avance de turno.
+  <div class="space-y-6 w-full">
+    
+    <div class="border-b border-slate-100 pb-4">
+      <p class="text-[10px] font-bold uppercase tracking-widest text-[#6F42C1]">Control de tiempo</p>
+      <h2 class="text-xl font-bold text-slate-800 tracking-tight mt-0.5">Cronómetro de comparsas</h2>
+      <p class="text-sm text-slate-500 mt-1">Conteo oficial de 10 minutos por comparsa con avance de turno automático.</p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+      
+      <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-5 lg:col-span-4 flex flex-col justify-between shadow-sm">
+        <div>
+          <span class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Filtro de salida</span>
+          <select
+            v-model.number="selectedCategoryId"
+            class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 outline-none transition focus:border-[#6F42C1] focus:ring-2 focus:ring-[#6F42C1]/20"
+          >
+            <option :value="0">Todas las categorías</option>
+            <option v-for="c in categories.items" :key="c.id" :value="c.id">
+              {{ c.name }}
+            </option>
+          </select>
+        </div>
+        <p class="text-xs font-semibold text-slate-500 mt-4 border-t border-slate-200/60 pt-3">
+          Turnos cargados en cola: <span class="text-slate-900 font-bold">{{ queue.length }}</span>
         </p>
       </div>
 
-      <div class="p-5">
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div class="panel-surface border-emerald-100 bg-emerald-50/50 p-4 lg:col-span-4">
-            <p class="text-xs uppercase tracking-[0.14em] text-emerald-700">Filtro de salida</p>
-            <select
-              v-model.number="selectedCategoryId"
-              class="mt-2 w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
-            >
-              <option :value="0">Todas las categorías</option>
-              <option v-for="c in categories.items" :key="c.id" :value="c.id">
-                {{ c.name }}
-              </option>
-            </select>
-            <p class="mt-3 text-xs text-emerald-800/80">
-              Turnos cargados: <b>{{ queue.length }}</b>
+      <div class="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-8 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Comparsa en escenario</span>
+            <h4 class="text-lg font-bold text-slate-900 mt-1 leading-tight">
+              {{ currentTroupe ? `#${currentTroupe.parade_number} · ${currentTroupe.name}` : "Sin comparsas en cola" }}
+            </h4>
+            <p class="text-xs font-semibold text-[#007BFF] mt-1">
+              {{ currentTroupe?.category?.name || "Categoría no asignada" }}
             </p>
           </div>
-
-          <div class="panel-surface border-cyan-100 bg-cyan-50/60 p-4 lg:col-span-8">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p class="text-xs uppercase tracking-[0.14em] text-cyan-800">Comparsa en turno</p>
-                <p class="text-lg font-semibold text-slate-900">
-                  {{ currentTroupe ? `${currentTroupe.parade_number} · ${currentTroupe.name}` : "Sin comparsas" }}
-                </p>
-                <p class="text-sm text-slate-600">
-                  {{ currentTroupe?.category?.name || "Sin categoría" }}
-                </p>
-              </div>
-              <div class="rounded-xl bg-slate-900 px-4 py-2 text-center text-white">
-                <p class="text-xs uppercase tracking-[0.14em] text-white/70">Tiempo restante</p>
-                <p class="font-mono text-3xl font-bold">{{ formattedTime }}</p>
-              </div>
-            </div>
-
-            <div class="mt-4">
-              <div class="h-3 overflow-hidden rounded-full bg-slate-200">
-                <div
-                  class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 transition-all"
-                  :style="{ width: `${progress}%` }"
-                ></div>
-              </div>
-              <p class="mt-1 text-xs text-slate-600">Tiempo consumido: {{ Math.round(progress) }}%</p>
-            </div>
-
-            <div class="mt-4 flex flex-wrap gap-2">
-              <button
-                class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm disabled:opacity-50"
-                :disabled="running || !currentTroupe"
-                @click="startTimer"
-              >
-                Iniciar
-              </button>
-              <button
-                class="rounded-xl bg-amber-500 px-4 py-2 text-sm font-medium text-white shadow-sm disabled:opacity-50"
-                :disabled="!running"
-                @click="stopTimer"
-              >
-                Parar
-              </button>
-              <button
-                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
-                :disabled="!currentTroupe"
-                @click="resetCurrentTimer"
-              >
-                Reiniciar
-              </button>
-              <button
-                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
-                :disabled="!canGoPrev"
-                @click="prevTroupe"
-              >
-                Anterior
-              </button>
-              <button
-                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
-                :disabled="!canGoNext"
-                @click="nextTroupe"
-              >
-                Siguiente
-              </button>
-              <button
-                class="rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-sm font-medium text-red-700"
-                @click="resetSession"
-              >
-                Reiniciar jornada
-              </button>
-            </div>
+          
+          <div class="rounded-xl border border-slate-900 bg-slate-900 px-5 py-2.5 text-center text-white min-w-[150px] shadow-sm self-start sm:self-auto">
+            <p class="text-[9px] font-bold uppercase tracking-widest text-slate-400">Tiempo restante</p>
+            <p class="font-mono text-3xl font-black tracking-tight mt-0.5">{{ formattedTime }}</p>
           </div>
         </div>
-      </div>
-    </section>
 
-    <section class="panel-surface p-5">
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p class="text-xs uppercase tracking-[0.16em] text-slate-500">Candado de APK</p>
-          <h3 class="text-lg font-semibold text-slate-900">Control de acceso móvil</h3>
-          <p class="text-sm text-slate-600">
-            Bloquea o habilita el ingreso de la app móvil para todos los usuarios.
-          </p>
+        <div class="space-y-1.5">
+          <div class="h-2.5 overflow-hidden rounded-full bg-slate-100 border border-slate-200/40">
+            <div
+              class="h-full rounded-full bg-gradient-to-r from-[#6F42C1] to-[#007BFF] transition-all duration-300"
+              :style="{ width: `${progress}%` }"
+            ></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <span>Progreso del acto</span>
+            <span class="text-slate-600 font-mono">{{ Math.round(progress) }}% consumido</span>
+          </div>
         </div>
-        <div
-          class="inline-flex rounded-full px-3 py-1 text-xs font-semibold"
-          :class="mobileAccessState.is_locked ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'"
-        >
-          {{ mobileAccessState.is_locked ? "APK bloqueada" : "APK habilitada" }}
-        </div>
-      </div>
 
-      <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div class="lg:col-span-8">
-          <label class="block text-sm font-medium text-slate-700">Mensaje de bloqueo (opcional)</label>
-          <input
-            v-model="mobileLockReason"
-            class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-red-500 focus:ring-4 focus:ring-red-100"
-            placeholder="Ej: Sistema en mantenimiento institucional."
-          />
-            <p class="mt-2 text-xs text-slate-500">
-            Vigencia actual:
-            <b>{{ mobileAccessState.lock_until ? formatLockUntil(mobileAccessState.lock_until) : "hasta habilitar manualmente" }}</b>
-          </p>
-        </div>
-        <div class="lg:col-span-4 flex items-end justify-end">
-          <button
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
-            :disabled="mobileAccessLoading || mobileAccessSaving"
-            @click="loadMobileAccess"
-          >
-            Refrescar estado
+        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+          <button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-40" :disabled="running || !currentTroupe" @click="startTimer">
+            Iniciar
+          </button>
+          <button class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600 disabled:opacity-40" :disabled="!running" @click="stopTimer">
+            Parar
+          </button>
+          <button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-40" :disabled="!currentTroupe" @click="resetCurrentTimer">
+            Reiniciar
+          </button>
+          <button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-40" :disabled="!canGoPrev" @click="prevTroupe">
+            Anterior
+          </button>
+          <button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-40" :disabled="!canGoNext" @click="nextTroupe">
+            Siguiente
+          </button>
+          <button class="rounded-lg bg-red-50 border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100 transition sm:ml-auto" @click="resetSession">
+            Reiniciar jornada
           </button>
         </div>
       </div>
 
-      <div class="mt-4 flex flex-wrap gap-2">
-        <button
-          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
-          :disabled="mobileAccessSaving"
-          @click="lockMobile(24)"
+    </div>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between border-b border-slate-100 pb-3">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Seguridad de la pasarela</p>
+          <h3 class="text-base font-bold text-slate-800 mt-0.5">Control de acceso móvil (APK)</h3>
+          <p class="text-sm text-slate-500 mt-0.5">Bloquea o habilita el ingreso de la app móvil para todos los usuarios del jurado de forma global.</p>
+        </div>
+        <span
+          class="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider self-start sm:self-auto"
+          :class="mobileAccessState.is_locked ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'"
         >
+          {{ mobileAccessState.is_locked ? "APK Bloqueada" : "APK Habilitada" }}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 items-end">
+        <div class="lg:col-span-9 space-y-1.5">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Mensaje de bloqueo en pantalla del móvil</label>
+          <input
+            v-model="mobileLockReason"
+            class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-red-500 focus:bg-white"
+            placeholder="Ej: Evaluación pausada por mantenimiento institucional técnico."
+          />
+          <p class="text-[11px] font-semibold text-slate-400">
+            Vigencia del bloqueo: 
+            <span class="text-slate-700 font-bold">{{ mobileAccessState.lock_until ? formatLockUntil(mobileAccessState.lock_until) : "Hasta habilitación manual por administración" }}</span>
+          </p>
+        </div>
+        <div class="lg:col-span-3 flex justify-end w-full">
+          <button
+            class="w-full sm:w-auto rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+            :disabled="mobileAccessLoading || mobileAccessSaving"
+            @click="loadMobileAccess"
+          >
+            Refrescar candado
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-100">
+        <button class="rounded-lg border border-red-200 bg-red-50/50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition disabled:opacity-40" :disabled="mobileAccessSaving" @click="lockMobile(24)">
           Bloquear 24h
         </button>
-        <button
-          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
-          :disabled="mobileAccessSaving"
-          @click="lockMobile(72)"
-        >
+        <button class="rounded-lg border border-red-200 bg-red-50/50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition disabled:opacity-40" :disabled="mobileAccessSaving" @click="lockMobile(72)">
           Bloquear 3 días
         </button>
-        <button
-          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
-          :disabled="mobileAccessSaving"
-          @click="lockMobile(168)"
-        >
+        <button class="rounded-lg border border-red-200 bg-red-50/50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition disabled:opacity-40" :disabled="mobileAccessSaving" @click="lockMobile(168)">
           Bloquear 7 días
         </button>
-        <button
-          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
-          :disabled="mobileAccessSaving"
-          @click="lockMobile(720)"
-        >
+        <button class="rounded-lg border border-red-200 bg-red-50/50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition disabled:opacity-40" :disabled="mobileAccessSaving" @click="lockMobile(720)">
           Bloquear 1 mes
         </button>
-        <button
-          class="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
-          :disabled="mobileAccessSaving"
-          @click="lockMobile(null)"
-        >
-          Bloquear manual
+        <button class="rounded-lg border border-red-200 bg-red-50/50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition disabled:opacity-40" :disabled="mobileAccessSaving" @click="lockMobile(null)">
+          Bloquear indefinido
         </button>
-        <button
-          class="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 disabled:opacity-50"
-          :disabled="mobileAccessSaving"
-          @click="unlockMobile"
-        >
-          Habilitar APK
+        <button class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition disabled:opacity-40 sm:ml-auto" :disabled="mobileAccessSaving" @click="unlockMobile">
+          Habilitar acceso APK
         </button>
       </div>
     </section>
 
-    <section class="table-shell">
-      <div class="border-b border-slate-200 px-5 py-4">
-        <h3 class="font-semibold text-slate-900">Orden de paso</h3>
-        <p class="text-sm text-slate-600">Cada comparsa tiene un bloque de 10 minutos.</p>
+    <section class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div class="border-b border-slate-100 px-5 py-4 bg-slate-50/20">
+        <h3 class="font-bold text-slate-800 text-sm">Orden de paso secuencial</h3>
+        <p class="text-xs text-slate-500">Listado cronológico de comparsas. Cada registro dispone de un bloque de 10 minutos en escena.</p>
       </div>
 
-      <div v-if="loading" class="px-5 py-4 text-sm text-slate-600">Cargando comparsas...</div>
-      <div v-else-if="!queue.length" class="px-5 py-4 text-sm text-slate-600">
-        No hay comparsas para la categoría seleccionada.
-      </div>
+      <div v-if="loading" class="px-5 py-6 text-sm font-medium text-slate-400 italic">Cargando grilla secuencial de comparsas...</div>
+      <div v-else-if="!queue.length" class="px-5 py-6 text-sm font-medium text-slate-400 text-center italic">No hay comparsas registradas para la categoría filtrada.</div>
 
-      <div v-else class="overflow-auto">
-        <table class="w-full text-sm">
-          <thead class="bg-slate-100/90 text-left text-slate-700">
+      <div v-else class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-600">
+          <thead class="bg-slate-50 text-slate-900 border-b border-slate-200">
             <tr>
-              <th class="p-3">Estado</th>
-              <th class="p-3">#</th>
-              <th class="p-3">Comparsa</th>
-              <th class="p-3">Categoría</th>
-              <th class="p-3">Hora de cierre</th>
+              <th class="px-5 py-3 font-bold tracking-wide">Estado</th>
+              <th class="px-5 py-3 font-bold tracking-wide">#</th>
+              <th class="px-5 py-3 font-bold tracking-wide">Comparsa</th>
+              <th class="px-5 py-3 font-bold tracking-wide">Categoría</th>
+              <th class="px-5 py-3 font-bold tracking-wide">Hora de cierre</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="divide-y divide-slate-100">
             <tr
               v-for="(t, idx) in queue"
               :key="t.id"
-              class="border-t border-slate-100"
-              :class="idx === currentIndex ? 'bg-cyan-50/60' : ''"
+              class="transition-colors"
+              :class="idx === currentIndex ? 'bg-blue-50/40 font-semibold ring-1 ring-inset ring-blue-100/70' : 'hover:bg-slate-50/30'"
             >
-              <td class="p-3">
-                <span
-                  class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold"
-                  :class="statusClass(idx)"
-                >
+              <td class="px-5 py-3.5 whitespace-nowrap">
+                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider" :class="statusClass(idx)">
                   {{ statusLabel(idx) }}
                 </span>
               </td>
-              <td class="p-3 text-slate-700">{{ t.parade_number }}</td>
-              <td class="p-3 font-medium text-slate-900">{{ t.name }}</td>
-              <td class="p-3 text-slate-700">{{ t.category?.name || "-" }}</td>
-              <td class="p-3 text-slate-700">{{ finishedTimes[t.id] || "-" }}</td>
+              <td class="px-5 py-3.5 font-mono text-xs text-slate-400">{{ t.parade_number }}</td>
+              <td class="px-5 py-3.5 font-semibold text-slate-900">{{ t.name }}</td>
+              <td class="px-5 py-3.5 text-slate-500 font-medium text-xs">{{ t.category?.name || "-" }}</td>
+              <td class="px-5 py-3.5 font-mono text-xs text-slate-500">{{ finishedTimes[t.id] || "-" }}</td>
             </tr>
           </tbody>
         </table>
@@ -430,10 +379,10 @@ function statusLabel(idx: number) {
 
 function statusClass(idx: number) {
   const label = statusLabel(idx)
-  if (label === "Completada") return "bg-emerald-100 text-emerald-800"
-  if (label === "En escenario") return "bg-cyan-100 text-cyan-800"
-  if (label === "Lista") return "bg-amber-100 text-amber-800"
-  return "bg-slate-100 text-slate-700"
+  if (label === "Completada") return "bg-emerald-50 border border-emerald-200 text-emerald-700"
+  if (label === "En escenario") return "bg-blue-50 border border-blue-200 text-[#007BFF]"
+  if (label === "Lista") return "bg-amber-50 border border-amber-200 text-amber-700"
+  return "bg-slate-50 border border-slate-200 text-slate-500"
 }
 
 async function loadMobileAccess() {
@@ -500,3 +449,16 @@ function formatLockUntil(iso: string) {
   return d.toLocaleString()
 }
 </script>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 10px;
+}
+</style>

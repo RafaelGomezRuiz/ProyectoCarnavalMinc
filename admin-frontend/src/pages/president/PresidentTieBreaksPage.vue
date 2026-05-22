@@ -1,75 +1,108 @@
 <template>
-  <div class="space-y-5">
-    <div class="panel-surface p-5">
-      <p class="text-xs uppercase tracking-[0.16em] text-slate-500">Presidencia del jurado</p>
-      <h2 class="mt-1 text-xl font-semibold text-slate-900">Desempates</h2>
-      <p class="mt-2 text-sm text-slate-600">
-        Los votos del presidente no se suman al ranking general; se usan para decidir empates.
-      </p>
-      <div class="mt-4">
-        <button class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700" @click="load">
-          Refrescar empates
-        </button>
+  <div class="space-y-6 w-full">
+    
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-5">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-widest text-[#6F42C1]">Presidencia del jurado</p>
+        <h2 class="text-xl font-bold text-slate-800 tracking-tight mt-0.5">Desempates institucionales</h2>
+        <p class="text-sm text-slate-500 mt-1">Los votos del presidente no se suman al ranking general; se usan exclusivamente para decidir empates.</p>
       </div>
+      <button 
+        class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:ring-2 focus:ring-slate-200 flex-shrink-0" 
+        @click="load"
+      >
+        Refrescar empates
+      </button>
     </div>
 
-    <div v-if="loading" class="panel-surface p-4 text-sm text-slate-600">Cargando empates...</div>
-    <div v-else-if="error" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ error }}</div>
-    <div v-else-if="!enabled" class="panel-surface p-5 text-sm text-slate-600">
-      {{ blockedMessage || "Debes cerrar todas las categorías para habilitar esta sección." }}
+    <div v-if="loading" class="flex items-center gap-2 text-sm font-medium text-slate-500">
+      <span class="animate-pulse h-2 w-2 rounded-full bg-[#007BFF]"></span> Cargando empates del sistema...
     </div>
-    <div v-else-if="!hasTies" class="panel-surface p-5 text-sm text-slate-600">No hay empates pendientes.</div>
+    
+    <div v-else-if="error" class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-600">
+      {{ error }}
+    </div>
+    
+    <div v-else-if="!enabled" class="rounded-xl border border-amber-200 bg-amber-50/40 p-5 text-sm font-medium text-amber-800 leading-relaxed">
+      {{ blockedMessage || "Debes cerrar todas las categorías del sistema para habilitar la resolución de desempates." }}
+    </div>
+    
+    <div v-else-if="!hasTies" class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm font-medium text-slate-400">
+      No hay empates pendientes por resolver en ninguna categoría.
+    </div>
 
     <template v-else>
-      <section v-for="cat in categoryTies" :key="cat.category_id" class="space-y-3">
-        <div>
-          <p class="text-sm font-semibold text-slate-900">{{ cat.category_name }}</p>
+      
+      <section v-for="cat in categoryTies" :key="cat.category_id" class="space-y-4">
+        <div class="border-l-4 border-[#6F42C1] pl-3">
+          <h3 class="text-base font-bold text-slate-800">{{ cat.category_name }}</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Empates registrados dentro de esta rama competitiva.</p>
         </div>
 
-        <div v-for="tie in cat.ties" :key="tieKey(tie)" class="panel-surface p-5">
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Empate en {{ tie.score }} puntos</p>
-          <div class="mt-4 grid gap-3 md:grid-cols-2">
-            <button
-              v-for="troupe in tie.troupes"
-              :key="troupe.troupe_id"
-              class="rounded-2xl border p-4 text-left transition"
-              :class="tie.winner_troupe_id === troupe.troupe_id ? 'border-blue-700 bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300'"
-              :disabled="savingKey === tieKey(tie)"
-              type="button"
-              @click="resolveTie(tie, troupe.troupe_id)"
-            >
-              <p class="font-semibold text-slate-900">#{{ troupe.parade_number }} - {{ troupe.troupe_name }}</p>
-              <p class="mt-1 text-sm text-slate-600">Voto presidente: {{ troupe.president_total }}</p>
-            </button>
+        <div class="grid gap-4">
+          <div v-for="tie in cat.ties" :key="tieKey(tie)" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Empate en el ranking con {{ tie.score }} puntos</p>
+            
+            <div class="grid gap-3 md:grid-cols-2">
+              <button
+                v-for="troupe in tie.troupes"
+                :key="troupe.troupe_id"
+                class="rounded-xl border p-4 text-left transition-all duration-200 flex flex-col justify-between"
+                :class="tie.winner_troupe_id === troupe.troupe_id 
+                  ? 'border-[#007BFF] bg-blue-50/40 ring-1 ring-[#007BFF] shadow-sm' 
+                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/40'"
+                :disabled="savingKey === tieKey(tie)"
+                type="button"
+                @click="resolveTie(tie, troupe.troupe_id)"
+              >
+                <div>
+                  <p class="font-bold text-slate-900 text-sm">#{{ troupe.parade_number }} - {{ troupe.troupe_name }}</p>
+                  <p class="text-xs text-slate-400 font-medium mt-1">Suma acumulada del jurado: {{ tie.score }} pts</p>
+                </div>
+                <p class="mt-3 text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200/60 px-2.5 py-1 rounded self-start">
+                  Voto de desempate presidente: <span class="font-bold text-slate-900">{{ troupe.president_total }}</span>
+                </p>
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      <section v-if="globalTies.length" class="space-y-3">
-        <div>
-          <p class="text-sm font-semibold text-slate-900">Gran ganador / lista de ganadores</p>
+      <section v-if="globalTies.length" class="space-y-4 pt-4 border-t border-slate-100">
+        <div class="border-l-4 border-[#007BFF] pl-3">
+          <h3 class="text-base font-bold text-slate-800">Gran Ganador / Lista de Ganadores Globales</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Empates en la sumatoria máxima entre distintas categorías.</p>
         </div>
 
-        <div v-for="tie in globalTies" :key="tieKey(tie)" class="panel-surface p-5">
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Empate global en {{ tie.score }} puntos</p>
-          <div class="mt-4 grid gap-3 md:grid-cols-2">
-            <button
-              v-for="troupe in tie.troupes"
-              :key="troupe.troupe_id"
-              class="rounded-2xl border p-4 text-left transition"
-              :class="tie.winner_troupe_id === troupe.troupe_id ? 'border-blue-700 bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300'"
-              :disabled="savingKey === tieKey(tie)"
-              type="button"
-              @click="resolveTie(tie, troupe.troupe_id)"
-            >
-              <p class="font-semibold text-slate-900">#{{ troupe.parade_number }} - {{ troupe.troupe_name }}</p>
-              <p class="mt-1 text-sm text-slate-600">
-                Categoría: {{ troupe.category_name || "-" }} | Voto presidente: {{ troupe.president_total }}
-              </p>
-            </button>
+        <div class="grid gap-4">
+          <div v-for="tie in globalTies" :key="tieKey(tie)" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Empate global absoluto con {{ tie.score }} puntos</p>
+            
+            <div class="grid gap-3 md:grid-cols-2">
+              <button
+                v-for="troupe in tie.troupes"
+                :key="troupe.troupe_id"
+                class="rounded-xl border p-4 text-left transition-all duration-200 flex flex-col justify-between"
+                :class="tie.winner_troupe_id === troupe.troupe_id 
+                  ? 'border-[#007BFF] bg-blue-50/40 ring-1 ring-[#007BFF] shadow-sm' 
+                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/40'"
+                :disabled="savingKey === tieKey(tie)"
+                type="button"
+                @click="resolveTie(tie, troupe.troupe_id)"
+              >
+                <div>
+                  <p class="font-bold text-slate-900 text-sm">#{{ troupe.parade_number }} - {{ troupe.troupe_name }}</p>
+                  <p class="text-xs font-semibold text-[#007BFF] mt-0.5">Categoría: {{ troupe.category_name || "-" }}</p>
+                </div>
+                <p class="mt-3 text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200/60 px-2.5 py-1 rounded self-start">
+                  Voto de desempate presidente: <span class="font-bold text-slate-900">{{ troupe.president_total }}</span>
+                </p>
+              </button>
+            </div>
           </div>
         </div>
       </section>
+      
     </template>
   </div>
 </template>

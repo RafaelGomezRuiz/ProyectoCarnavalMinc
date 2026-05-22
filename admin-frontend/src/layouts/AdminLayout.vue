@@ -1,93 +1,106 @@
 <template>
-  <div class="min-h-screen">
-    <header class="sticky top-0 z-20 border-b border-white/70 bg-white/80 backdrop-blur">
-      <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-        <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
-            <img alt="Ministerio de las Culturas" class="h-6 w-6" src="/mincultura-icon.svg" />
-          </div>
-          <div>
-            <p class="text-xs uppercase tracking-[0.16em] text-slate-500">Plataforma institucional</p>
-            <div class="font-semibold text-slate-900">Carnaval 2026</div>
-          </div>
+  <div class="min-h-screen bg-slate-50">
+    
+    <aside class="fixed inset-y-0 left-0 z-20 w-64 bg-white flex flex-col border-r border-slate-200 shadow-sm">
+      
+      <div class="flex-shrink-0 h-16 flex items-center gap-3 px-6 border-b border-slate-100">
+        <div class="flex h-8 w-8 items-center justify-center rounded bg-[#6F42C1]">
+          <img alt="Ministerio de las Culturas" class="h-5 w-5 filter brightness-0 invert" src="/mincultura-icon.svg" />
         </div>
+        <div>
+          <p class="text-[10px] uppercase tracking-widest text-slate-400">Plataforma</p>
+          <div class="text-sm font-bold text-[#6F42C1]">Carnaval 2026</div>
+        </div>
+      </div>
 
-        <div class="flex items-center gap-3">
-          <div class="hidden text-right sm:block">
-            <div class="text-sm font-medium text-slate-800">{{ auth.user?.name }}</div>
-            <div class="text-xs uppercase tracking-[0.14em] text-slate-500">{{ auth.user?.role }}</div>
+      <div class="flex-shrink-0 px-4 py-4 border-b border-slate-100 bg-slate-50/50">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2 px-2">Módulo</p>
+        <div class="rounded-lg bg-[#007BFF] px-3 py-2 text-sm font-medium text-white shadow-sm text-center">
+          {{ activeModuleLabel }}
+        </div>
+        
+        <div v-if="auth.isReadOnlyAdmin" class="mt-2 rounded-lg bg-[#17A2B8]/10 px-3 py-1.5 text-xs font-medium text-[#17A2B8] border border-[#17A2B8]/20 text-center">
+          Acceso de solo lectura
+        </div>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-1 custom-scrollbar">
+        <RouterLink
+          v-if="auth.canAccessAdmin"
+          v-for="item in visibleAdminLinks"
+          :key="item.to"
+          v-slot="{ isActive, isExactActive, href, navigate }"
+          :to="item.to"
+          custom
+        >
+          <a :href="href" :class="navItemClass(item.exact ? isExactActive : isActive)" @click="navigate">
+            <div :class="indicatorClass(item.exact ? isExactActive : isActive)"></div>
+            <span>{{ item.label }}</span>
+          </a>
+        </RouterLink>
+
+        <RouterLink
+          v-else-if="auth.isPresident"
+          v-for="item in presidentLinks"
+          :key="item.to"
+          v-slot="{ isActive, isExactActive, href, navigate }"
+          :to="item.to"
+          custom
+        >
+          <a :href="href" :class="navItemClass(item.exact ? isExactActive : isActive)" @click="navigate">
+            <div :class="indicatorClass(item.exact ? isExactActive : isActive)"></div>
+            <span>{{ item.label }}</span>
+          </a>
+        </RouterLink>
+
+        <RouterLink
+          v-else-if="auth.isJudge"
+          v-for="item in judgeLinks"
+          :key="item.to"
+          v-slot="{ isActive, isExactActive, href, navigate }"
+          :to="item.to"
+          custom
+        >
+          <a :href="href" :class="navItemClass(item.exact ? isExactActive : isActive)" @click="navigate">
+            <div :class="indicatorClass(item.exact ? isExactActive : isActive)"></div>
+            <span>{{ item.label }}</span>
+          </a>
+        </RouterLink>
+      </nav>
+    </aside>
+
+    <main class="pl-64 flex flex-col min-h-screen">
+      
+      <header class="sticky top-0 z-10 h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 shadow-sm">
+        <h1 class="text-lg font-medium text-slate-800">Panel de Control</h1>
+
+        <div class="flex items-center gap-6">
+          <div class="text-right">
+            <div class="text-sm font-semibold text-slate-800 truncate">{{ auth.user?.name }}</div>
+            <div class="text-xs font-medium uppercase tracking-wider text-[#6F42C1]">{{ auth.user?.role }}</div>
           </div>
           <button
-            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+            class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-[#6F42C1] hover:text-[#6F42C1]"
             @click="handleLogout"
           >
             Salir
           </button>
         </div>
+      </header>
+
+      <div class="flex-1 p-8">
+        <div v-if="auth.president" class="mb-6 rounded-lg border-l-4 border-[#00CCCC] bg-[#00CCCC]/10 p-4">
+          <p class="text-sm text-slate-700 font-medium">
+            Presidente del jurado: <span class="font-bold text-[#00CCCC]">{{ auth.president.name }}</span>
+          </p>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-sm border border-slate-200 min-h-[500px] p-6 sm:p-8 overflow-hidden">
+          <RouterView />
+        </div>
       </div>
-    </header>
+    </main>
 
-    <div class="mx-auto grid max-w-7xl grid-cols-12 gap-6 px-4 py-6">
-      <aside class="col-span-12 md:col-span-4 lg:col-span-3">
-        <div class="panel-surface p-3">
-          <div class="mb-3 rounded-xl bg-gradient-to-r from-slate-900 to-blue-900 px-4 py-4 text-white">
-            <p class="text-xs uppercase tracking-[0.16em] text-white/80">Módulo activo</p>
-            <p class="mt-1 text-sm font-semibold">{{ activeModuleLabel }}</p>
-          </div>
-          <div v-if="auth.isReadOnlyAdmin" class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            Acceso de solo lectura.
-          </div>
-
-          <nav class="space-y-1.5">
-            <RouterLink
-              v-if="auth.canAccessAdmin"
-              v-for="item in visibleAdminLinks"
-              :key="item.to"
-              v-slot="{ isActive, href, navigate }"
-              :to="item.to"
-              custom
-            >
-              <a :href="href" :class="navItemClass(isActive)" @click="navigate">
-                <span>{{ item.label }}</span>
-              </a>
-            </RouterLink>
-
-            <RouterLink
-              v-else-if="auth.isPresident"
-              v-for="item in presidentLinks"
-              :key="item.to"
-              v-slot="{ isActive, href, navigate }"
-              :to="item.to"
-              custom
-            >
-              <a :href="href" :class="navItemClass(isActive)" @click="navigate">
-                <span>{{ item.label }}</span>
-              </a>
-            </RouterLink>
-
-            <RouterLink
-              v-else-if="auth.isJudge"
-              v-for="item in judgeLinks"
-              :key="item.to"
-              v-slot="{ isActive, href, navigate }"
-              :to="item.to"
-              custom
-            >
-              <a :href="href" :class="navItemClass(isActive)" @click="navigate">
-                <span>{{ item.label }}</span>
-              </a>
-            </RouterLink>
-          </nav>
-        </div>
-      </aside>
-
-      <main class="col-span-12 md:col-span-8 lg:col-span-9">
-        <div v-if="auth.president" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Presidente del jurado: <b>{{ auth.president.name }}</b>
-        </div>
-        <RouterView />
-      </main>
-    </div>
   </div>
 </template>
 
@@ -100,7 +113,8 @@ const auth = useAuthStore()
 const router = useRouter()
 
 const adminLinks = [
-  { label: "Dashboard", to: "/admin", readOnly: true },
+  // Fíjate en el exact: true al final de esta línea
+  { label: "Dashboard", to: "/admin", readOnly: true, exact: true },
   { label: "Categorías", to: "/admin/categories", readOnly: true },
   { label: "Comparsas", to: "/admin/troupes", readOnly: false },
   { label: "Provincias", to: "/admin/provinces", readOnly: false },
@@ -113,9 +127,12 @@ const adminLinks = [
   { label: "Cronómetro", to: "/admin/timer", readOnly: false },
 ]
 
-const judgeLinks = [{ label: "Mis categorías", to: "/judge" }]
+// También se lo ponemos a la ruta base del jurado
+const judgeLinks = [{ label: "Mis categorías", to: "/judge", exact: true }]
+
 const presidentLinks = [
-  { label: "Desempates", to: "/president" },
+  // Y a la ruta base del presidente
+  { label: "Desempates", to: "/president", exact: true },
   { label: "Reportes", to: "/president/reports" },
 ]
 
@@ -136,10 +153,17 @@ onMounted(() => {
 
 function navItemClass(isActive: boolean) {
   return [
-    "block rounded-xl px-3 py-2.5 text-sm font-medium transition",
+    "relative flex items-center rounded-md px-4 py-2.5 text-sm font-medium transition-all duration-200 overflow-hidden",
     isActive
-      ? "bg-blue-700 text-white shadow-sm"
-      : "text-slate-700 hover:bg-slate-100 hover:text-slate-900",
+      ? "bg-[#6F42C1] text-white shadow-sm"
+      : "text-slate-600 hover:bg-slate-100 hover:text-[#6F42C1]",
+  ]
+}
+
+function indicatorClass(isActive: boolean) {
+  return [
+    "absolute left-0 top-0 bottom-0 w-1 transition-all duration-200",
+    isActive ? "bg-[#0DCAF0]" : "bg-transparent"
   ]
 }
 
@@ -151,3 +175,16 @@ async function handleLogout() {
   }
 }
 </script>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 10px;
+}
+</style>

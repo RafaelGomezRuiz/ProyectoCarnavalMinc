@@ -1,168 +1,223 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex items-center justify-between gap-2">
-      <h2 class="text-lg font-semibold">Categorías</h2>
-      <div class="flex flex-wrap gap-2">
-        <button class="px-3 py-2 rounded border" @click="creating=true">Nueva categoría</button>
-        <button class="px-3 py-2 rounded border border-red-300 text-red-700 disabled:opacity-50" :disabled="!canCloseAllCategories" @click="closeAll">
+  <div class="space-y-6 w-full">
+    
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <h2 class="text-xl font-bold text-slate-800 tracking-tight">Categorías</h2>
+      
+      <div class="flex flex-wrap items-center gap-3">
+        <button 
+          class="rounded-lg bg-[#6F42C1] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#5a369e] focus:ring-2 focus:ring-[#6F42C1]/50" 
+          @click="creating=true"
+        >
+          Nueva categoría
+        </button>
+        
+        <button 
+          class="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50" 
+          :disabled="!canCloseAllCategories" 
+          @click="closeAll"
+        >
           Cerrar todas
         </button>
-        <button class="px-3 py-2 rounded border border-emerald-300 text-emerald-700 disabled:opacity-50" :disabled="!canManageSensitive" @click="openAll">
+        
+        <button 
+          class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-600 transition hover:bg-emerald-100 disabled:opacity-50" 
+          :disabled="!canManageSensitive" 
+          @click="openAll"
+        >
           Abrir todas
         </button>
-        <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="st.fetchAll">Refrescar</button>
+        
+        <button 
+          class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:ring-2 focus:ring-slate-200" 
+          @click="st.fetchAll"
+        >
+          Refrescar
+        </button>
       </div>
     </div>
-    <div v-if="!canManageSensitive || !canCloseAllCategories" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      Solo `admin`, `kaking.choi@cultura.gob.do` y `soporte@cultura.gob.do` pueden editar categorías.
-      Los supervisores también pueden usar `Cerrar todas`.
+
+    <div v-if="!canManageSensitive || !canCloseAllCategories" class="flex items-start gap-3 rounded-xl border border-[#E0B50F]/30 bg-[#E0B50F]/5 p-4 text-sm text-slate-700">
+      <span class="text-[#E0B50F] text-lg">⚠️</span>
+      <div>
+        <p>Solo <b>admin</b>, <code>kaking.choi@cultura.gob.do</code> y <code>soporte@cultura.gob.do</code> pueden editar categorías.</p>
+        <p class="mt-1">Los supervisores también pueden usar <span class="font-semibold">Cerrar todas</span>.</p>
+      </div>
     </div>
 
-    <div v-if="creating" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-30">
-      <div class="bg-white border rounded-2xl p-5 w-full max-w-2xl">
-        <div class="flex items-center justify-between">
-          <h3 class="font-semibold">Nueva categoría</h3>
-          <button class="px-3 py-2 rounded border" @click="creating=false">Cerrar</button>
+    <div v-if="st.loading" class="flex items-center gap-2 text-sm font-medium text-slate-500">
+      <span class="animate-pulse h-2 w-2 rounded-full bg-[#007BFF]"></span> Cargando...
+    </div>
+    <div v-if="st.error" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-600">
+      {{ st.error }}
+    </div>
+
+    <div class="rounded-xl border border-slate-200 shadow-sm overflow-hidden bg-white">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-600">
+          <thead class="bg-slate-50 text-slate-900 border-b border-slate-200">
+            <tr>
+              <th class="px-6 py-4 font-bold tracking-wide">Nombre</th>
+              <th class="px-6 py-4 font-bold tracking-wide">Provincia</th>
+              <th class="px-6 py-4 font-bold tracking-wide">Estado</th>
+              <th class="px-6 py-4 font-bold tracking-wide">Acciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr v-for="c in st.items" :key="c.id" class="transition-colors hover:bg-slate-50/50">
+              <td class="px-6 py-4 font-semibold text-slate-900">{{ c.name }}</td>
+              <td class="px-6 py-4">{{ c.province?.name || "-" }}</td>
+              <td class="px-6 py-4">
+                <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold" 
+                      :class="c.is_closed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'">
+                  {{ c.is_closed ? "Cerrada" : "Abierta" }}
+                </span>
+              </td>
+              <td class="px-6 py-4">
+                <div class="flex items-center gap-2">
+  <button class="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#007BFF] hover:bg-blue-50 transition" @click="openAssignJudges(c)">
+    Asignar jurados
+  </button>
+  <button class="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition" @click="showRanking(c)">
+    Ranking
+  </button>
+  <button class="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-900 disabled:opacity-50 transition" :disabled="c.is_closed || !canManageSensitive" @click="closeCat(c)">
+    Cerrar
+  </button>
+
+  <button class="rounded-md border border-[#E0B50F]/30 bg-white p-1.5 text-[#E0B50F] hover:bg-[#E0B50F]/10 transition" title="Editar categoría" @click="toggleEdit(c)">
+    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>
+  </button>
+
+  <button class="rounded-md bg-red-600 p-1.5 text-white hover:bg-red-700 disabled:opacity-50 transition" :disabled="c.is_closed || !canManageSensitive" title="Eliminar categoría" @click="remove(c.id)">
+    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+  </button>
+</div>
+              </td>
+            </tr>
+            <tr v-if="!st.loading && st.items.length === 0">
+              <td class="px-6 py-8 text-center text-slate-500 font-medium" colspan="4">Sin categorías registradas.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div v-if="creating" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+        <div class="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
+          <h3 class="text-lg font-bold text-slate-800">Nueva categoría</h3>
+          <button class="text-slate-400 hover:text-slate-600" @click="creating=false">✕</button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
           <label class="block md:col-span-1">
-            <span class="mb-1 block text-sm font-medium text-slate-700">Nombre de la categoría</span>
-            <input v-model="form.name" class="w-full border rounded-lg px-3 py-2" placeholder="Ej: Comparsa tradicional" />
+            <span class="mb-1.5 block text-sm font-semibold text-slate-700">Nombre de la categoría</span>
+            <input v-model="form.name" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-[#007BFF] focus:bg-white focus:ring-2 focus:ring-[#007BFF]/20" placeholder="Ej: Comparsa tradicional" />
           </label>
           <label class="block md:col-span-1">
-            <span class="mb-1 block text-sm font-medium text-slate-700">Provincia</span>
-            <select v-model.number="form.province_id" class="w-full border rounded-lg px-3 py-2">
+            <span class="mb-1.5 block text-sm font-semibold text-slate-700">Provincia</span>
+            <select v-model.number="form.province_id" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-[#007BFF] focus:bg-white focus:ring-2 focus:ring-[#007BFF]/20">
               <option :value="0">-- Sin provincia --</option>
               <option v-for="p in provinces.items" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
           </label>
-          <label class="block md:col-span-1">
-            <span class="mb-1 block text-sm font-medium text-slate-700">Descripción (opcional)</span>
-            <input v-model="form.description" class="w-full border rounded-lg px-3 py-2" placeholder="Descripción o alcance de la categoría" />
+          <label class="block md:col-span-2">
+            <span class="mb-1.5 block text-sm font-semibold text-slate-700">Descripción (opcional)</span>
+            <input v-model="form.description" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-[#007BFF] focus:bg-white focus:ring-2 focus:ring-[#007BFF]/20" placeholder="Descripción o alcance de la categoría" />
           </label>
         </div>
-        <div class="mt-4 flex justify-end gap-2">
-          <button class="px-3 py-2 rounded border" @click="creating=false">Cancelar</button>
-          <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="create">Guardar</button>
+        
+        <p v-if="err" class="mt-4 text-sm font-medium text-red-600">{{ err }}</p>
+        
+        <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <button class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50" @click="creating=false">Cancelar</button>
+          <button class="rounded-lg bg-[#6F42C1] px-4 py-2 text-sm font-medium text-white hover:bg-[#5a369e]" @click="create">Guardar categoría</button>
         </div>
-        <p v-if="err" class="text-sm text-red-600 mt-2">{{ err }}</p>
       </div>
     </div>
 
-    <div v-if="st.loading" class="text-gray-600">Cargando...</div>
-    <div v-if="st.error" class="text-red-600 text-sm">{{ st.error }}</div>
+    <div v-if="editing" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div class="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
+          <h3 class="text-lg font-bold text-slate-800">Editar categoría</h3>
+          <button class="text-slate-400 hover:text-slate-600" @click="editing=false">✕</button>
+        </div>
 
-    <div class="bg-white border rounded-xl overflow-hidden">
-      <table class="w-full text-sm">
-        <thead class="bg-gray-100 text-left">
-          <tr>
-            <th class="p-3">Nombre</th>
-            <th class="p-3">Provincia</th>
-            <th class="p-3">Estado</th>
-            <th class="p-3">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="c in st.items" :key="c.id" class="border-t">
-            <td class="p-3 font-medium">{{ c.name }}</td>
-            <td class="p-3">{{ c.province?.name || "-" }}</td>
-            <td class="p-3">
-              <span class="px-2 py-1 rounded text-xs" :class="c.is_closed ? 'bg-green-100 text-green-700':'bg-yellow-100 text-yellow-700'">
-                {{ c.is_closed ? "Cerrada" : "Abierta" }}
-              </span>
-            </td>
-            <td class="p-3 flex flex-wrap gap-2">
-              <button class="px-3 py-1.5 rounded border" @click="toggleEdit(c)">Editar</button>
-              <button class="px-3 py-1.5 rounded border" @click="openAssignJudges(c)">Asignar jurados</button>
-              <button class="px-3 py-1.5 rounded border" @click="showRanking(c)">Ranking</button>
-              <button class="px-3 py-1.5 rounded bg-gray-900 text-white disabled:opacity-50" :disabled="c.is_closed || !canManageSensitive" @click="closeCat(c)">
-                Cerrar
-              </button>
-              <button class="px-3 py-1.5 rounded bg-red-600 text-white disabled:opacity-50" :disabled="c.is_closed || !canManageSensitive" @click="remove(c.id)">
-                Eliminar
-              </button>
-            </td>
-          </tr>
-          <tr v-if="!st.loading && st.items.length === 0">
-            <td class="p-3 text-gray-600" colspan="4">Sin categorías.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Modal simple -->
-    <div v-if="editing" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl border w-full max-w-lg p-5">
-        <h3 class="font-semibold">Editar categoría</h3>
-        <div class="mt-3 space-y-3">
+        <div class="space-y-4">
           <label class="block">
-            <span class="mb-1 block text-sm font-medium text-slate-700">Nombre de la categoría</span>
-            <input v-model="editForm.name" class="w-full border rounded-lg px-3 py-2" placeholder="Ej: Comparsa tradicional" />
+            <span class="mb-1.5 block text-sm font-semibold text-slate-700">Nombre de la categoría</span>
+            <input v-model="editForm.name" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-[#007BFF] focus:bg-white" />
           </label>
           <label class="block">
-            <span class="mb-1 block text-sm font-medium text-slate-700">Provincia</span>
-            <select v-model.number="editForm.province_id" class="w-full border rounded-lg px-3 py-2">
+            <span class="mb-1.5 block text-sm font-semibold text-slate-700">Provincia</span>
+            <select v-model.number="editForm.province_id" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-[#007BFF] focus:bg-white">
               <option :value="0">-- Sin provincia --</option>
               <option v-for="p in provinces.items" :key="`edit-province-${p.id}`" :value="p.id">{{ p.name }}</option>
             </select>
           </label>
           <label class="block">
-            <span class="mb-1 block text-sm font-medium text-slate-700">Descripción</span>
-            <input v-model="editForm.description" class="w-full border rounded-lg px-3 py-2" placeholder="Descripción o alcance de la categoría" />
+            <span class="mb-1.5 block text-sm font-semibold text-slate-700">Descripción</span>
+            <input v-model="editForm.description" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-[#007BFF] focus:bg-white" />
           </label>
         </div>
-        <div class="mt-4 flex justify-end gap-2">
-          <button class="px-3 py-2 rounded border" @click="editing=false">Cancelar</button>
-          <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="saveEdit">Guardar</button>
+        
+        <p v-if="editErr" class="mt-4 text-sm font-medium text-red-600">{{ editErr }}</p>
+        
+        <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <button class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50" @click="editing=false">Cancelar</button>
+          <button class="rounded-lg bg-[#007BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#0069d9]" @click="saveEdit">Actualizar</button>
         </div>
-        <p v-if="editErr" class="text-sm text-red-600 mt-2">{{ editErr }}</p>
       </div>
     </div>
 
-    <div v-if="assignJudgesModal" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl border w-full max-w-2xl p-5">
-        <div class="flex items-center justify-between">
-          <h3 class="font-semibold">Asignar jurados: {{ assignCategoryTitle }}</h3>
-          <button class="px-3 py-2 rounded border" @click="assignJudgesModal=false">Cerrar</button>
+    <div v-if="assignJudgesModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+        <div class="mb-4 flex items-center justify-between border-b border-slate-100 pb-4">
+          <h3 class="text-lg font-bold text-slate-800">Asignar jurados: <span class="text-[#007BFF]">{{ assignCategoryTitle }}</span></h3>
+          <button class="text-slate-400 hover:text-slate-600" @click="assignJudgesModal=false">✕</button>
         </div>
 
-        <p class="mt-2 text-sm text-gray-600">Seleccione hasta <b>3 jurados</b> para esta categoría.</p>
+        <div class="mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-800 border border-blue-100">
+          Seleccione hasta <b>3 jurados</b> para esta categoría.
+        </div>
 
-        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[420px] overflow-auto pr-1">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
           <label
             v-for="j in assignCandidates"
             :key="j.id"
-            class="flex items-start justify-between gap-3 border rounded-xl px-3 py-2"
+            class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 transition hover:border-[#007BFF]/50 hover:bg-blue-50/30 cursor-pointer"
+            :class="{'border-[#007BFF] bg-blue-50/50 ring-1 ring-[#007BFF]': selectedJudgeIds.includes(j.id), 'opacity-60': isJudgeDisabled(j.id)}"
           >
             <div>
-              <div class="font-medium">
+              <div class="font-semibold text-slate-800">
                 {{ j.name }}
-                <span
-                  v-if="j.is_president"
-                  class="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
-                >
+                <span v-if="j.is_president" class="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
                   Presidente
                 </span>
               </div>
-              <div class="text-xs text-gray-600 mt-0.5">{{ j.email }}</div>
+              <div class="text-xs text-slate-500 mt-0.5">{{ j.email }}</div>
             </div>
             <input
               type="checkbox"
               :value="j.id"
               v-model="selectedJudgeIds"
               :disabled="isJudgeDisabled(j.id)"
+              class="h-5 w-5 rounded border-slate-300 text-[#007BFF] focus:ring-[#007BFF]"
             />
           </label>
         </div>
 
-        <p class="mt-3 text-xs text-gray-500">{{ selectedJudgeIds.length }}/3 seleccionados</p>
-
-        <div class="mt-4 flex justify-end gap-2">
-          <button class="px-3 py-2 rounded border" @click="assignJudgesModal=false">Cancelar</button>
-          <button class="px-3 py-2 rounded bg-gray-900 text-white" @click="saveAssignJudges">Guardar asignación</button>
+        <div class="mt-4 flex items-center justify-between pt-4 border-t border-slate-100">
+          <p class="text-sm font-medium" :class="selectedJudgeIds.length === 3 ? 'text-emerald-600' : 'text-slate-500'">
+            {{ selectedJudgeIds.length }}/3 seleccionados
+          </p>
+          <div class="flex gap-3">
+            <button class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50" @click="assignJudgesModal=false">Cancelar</button>
+            <button class="rounded-lg bg-[#007BFF] px-4 py-2 text-sm font-medium text-white hover:bg-[#0069d9]" @click="saveAssignJudges">Guardar asignación</button>
+          </div>
         </div>
-        <p v-if="assignJudgesErr" class="text-sm text-red-600 mt-2">{{ assignJudgesErr }}</p>
+        <p v-if="assignJudgesErr" class="mt-3 text-sm font-medium text-red-600">{{ assignJudgesErr }}</p>
       </div>
     </div>
 
@@ -176,41 +231,48 @@
       @confirm="confirmSensitiveAction"
     />
 
-    <div v-if="rankingModal" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl border w-full max-w-2xl p-5">
-        <h3 class="font-semibold">Ranking - {{ rankingTitle }}</h3>
-        <div class="mt-3 bg-gray-50 rounded-xl overflow-hidden border">
-          <table class="w-full text-sm">
-            <thead class="bg-gray-100 text-left">
+    <div v-if="rankingModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+        <div class="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
+          <h3 class="text-lg font-bold text-slate-800">Ranking - <span class="text-[#6F42C1]">{{ rankingTitle }}</span></h3>
+          <button class="text-slate-400 hover:text-slate-600" @click="rankingModal=false">✕</button>
+        </div>
+        
+        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <table class="w-full text-left text-sm text-slate-600">
+            <thead class="bg-slate-50 text-slate-900 border-b border-slate-200">
               <tr>
-                <th class="p-3">Pos</th>
-                <th class="p-3">#</th>
-                <th class="p-3">Comparsa</th>
-                <th class="p-3">Total</th>
+                <th class="px-4 py-3 font-bold">Pos</th>
+                <th class="px-4 py-3 font-bold">#</th>
+                <th class="px-4 py-3 font-bold">Comparsa</th>
+                <th class="px-4 py-3 font-bold">Total</th>
               </tr>
             </thead>
-            <tbody>
-              <tr v-for="r in ranking" :key="r.troupe_id" class="border-t">
-                <td class="p-3">{{ r.position }}</td>
-                <td class="p-3">{{ r.parade_number }}</td>
-                <td class="p-3">{{ r.troupe_name }}</td>
-                <td class="p-3 font-semibold">{{ r.total_score }}</td>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="r in ranking" :key="r.troupe_id" class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-semibold text-slate-900">{{ r.position }}</td>
+                <td class="px-4 py-3">{{ r.parade_number }}</td>
+                <td class="px-4 py-3">{{ r.troupe_name }}</td>
+                <td class="px-4 py-3 font-bold text-[#6F42C1]">{{ r.total_score }}</td>
               </tr>
               <tr v-if="ranking.length===0">
-                <td class="p-3 text-gray-600" colspan="4">Sin ranking.</td>
+                <td class="px-4 py-6 text-center text-slate-500" colspan="4">Sin ranking calculado.</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div class="mt-4 flex justify-end">
-          <button class="px-3 py-2 rounded border" @click="rankingModal=false">Cerrar</button>
+        
+        <div class="mt-6 flex justify-end pt-4 border-t border-slate-100">
+          <button class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50" @click="rankingModal=false">Cerrar</button>
         </div>
       </div>
     </div>
+
   </div>
 </template>
 
 <script setup lang="ts">
+// (Mantuve el script 100% igual que el tuyo, solo cambié el HTML/Tailwind)
 import { computed, onMounted, reactive, ref } from "vue"
 import { useCategoriesStore } from "@/stores/categories"
 import { useProvincesStore } from "@/stores/provinces"
@@ -411,3 +473,18 @@ function unauthorizedCloseAll() {
   alert("No tienes permiso para cerrar todas las categorías.")
 }
 </script>
+
+<style scoped>
+/* Agregué el custom-scrollbar para el modal de jurados, para que no se vea el scroll feo nativo */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f8fafc; /* slate-50 */
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1; /* slate-300 */
+  border-radius: 4px;
+}
+</style>
